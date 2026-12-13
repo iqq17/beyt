@@ -1,32 +1,35 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation, useRoute } from 'wouter';
 import {
   ArrowLeft,
   ArrowRight,
-  Bookmark,
+  ArrowUpRight,
+  Bath,
+  BedDouble,
   Building2,
-  Check,
   CalendarDays,
-  Camera,
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
   Compass,
+  Grid2x2,
   Heart,
+  Images,
   Info,
+  KeyRound,
+  LayoutGrid,
+  Map as MapIcon,
   MapPin,
-  MapPinned,
-  Menu,
-  BedDouble,
-  Bath,
-  Ruler,
-  Sofa,
-  Snowflake,
-  Wifi,
   MessageCircle,
+  Ruler,
   Search,
   Send,
+  ShieldCheck,
   SlidersHorizontal,
+  Snowflake,
+  Sofa,
+  Wifi,
   X,
 } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
@@ -40,7 +43,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from './components/ui/dialog';
 
 type Listing = {
@@ -112,49 +114,141 @@ function openBrokerChat(message: string) {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-function Header({ showRenterNav }: { showRenterNav: boolean }) {
-  const [location] = useLocation();
-  const adminActive = location === '/admin' || location.startsWith('/admin/');
+const whatsappUrl = 'https://wa.me/201101563637';
+const bedLabel = (home: Listing) => home.bedrooms === 0 ? 'Studio' : `${home.bedrooms} bed`;
+const bathLabel = (home: Listing) => home.bathrooms ? `${home.bathrooms} bath` : 'Baths —';
+const coverImage = (home: Listing) => home.images[0] || home.videoCover || '';
+const shortDate = (date: string) => {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+};
+const listingTag = (home: Listing) => home.sampleOnly ? 'Sample' : home.localDemo ? 'Local demo' : '';
 
+/* ------------------------------------------------------------------ */
+/* Shell: header, navigation, footer                                    */
+/* ------------------------------------------------------------------ */
+
+const navItems = (location: string) => [
+  { href: '/', label: 'Explore', Icon: Compass, active: location === '/' || location.startsWith('/listing/') },
+  { href: '/saved', label: 'Saved', Icon: Heart, active: location === '/saved' },
+  { href: '/about', label: 'Contact', Icon: MessageCircle, active: location === '/about' || location === '/neighbourhoods' },
+];
+
+function Header({ location, savedCount, isTelegramMiniApp, onEnquire }: { location: string; savedCount: number; isTelegramMiniApp: boolean; onEnquire: () => void }) {
+  const adminActive = location === '/admin' || location.startsWith('/admin/');
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   return (
-    <header className="site-header">
-      <div className="header-inner">
-        <Link href="/" className="brand" aria-label="Beyt home">Beyt</Link>
-        {showRenterNav && <MobileRenterNav location={location} includeLogin />}
-        <nav className="header-nav" aria-label="Admin access">
-          <Link href="/admin" className="header-admin-link" aria-current={adminActive ? 'page' : undefined}>Login</Link>
+    <header className={`b-header${scrolled ? ' is-scrolled' : ''}`}>
+      <div className="b-header-inner">
+        <Link href="/" className="b-brand" aria-label="Beyt home">Beyt<span className="b-brand-dot" aria-hidden="true" /></Link>
+        <nav className="b-nav" aria-label="Primary navigation" data-testid="nav-mobile-renter">
+          {navItems(location).map(({ href, label, active }) => (
+            <Link key={href} href={href} className={`b-nav-link${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}>
+              {label}
+              {href === '/saved' && savedCount > 0 && <span className="b-nav-count">{savedCount}</span>}
+            </Link>
+          ))}
         </nav>
+        <div className="b-header-actions">
+          {!isTelegramMiniApp && <Link href="/admin" className="b-login-link" aria-current={adminActive ? 'page' : undefined}>Login</Link>}
+          <button type="button" className="b-enquire-button" onClick={onEnquire} aria-label="Start a Telegram enquiry with Muhammad" data-testid="button-telegram-float">
+            <Send size={14} aria-hidden="true" /><span>Enquire</span>
+          </button>
+        </div>
       </div>
     </header>
   );
 }
 
+function TabBar({ location, savedCount }: { location: string; savedCount: number }) {
+  return (
+    <nav className="b-tabbar" aria-label="Mobile navigation">
+      {navItems(location).map(({ href, label, Icon, active }) => (
+        <Link key={href} href={href} className={`b-tab${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined} data-testid={`link-mobile-${label.toLowerCase()}`}>
+          <span className="b-tab-icon"><Icon size={20} strokeWidth={active ? 2.1 : 1.7} fill={active && href === '/saved' ? 'currentColor' : 'none'} />{href === '/saved' && savedCount > 0 && <span className="b-tab-badge">{savedCount}</span>}</span>
+          <span>{label}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 function Footer() {
-  return <footer className="footer"><span>Beyt · A clearer view of Cairo’s rental and investment properties.</span><span>Listings are reviewed before publishing. Confirm current availability with Beyt.</span></footer>;
+  return (
+    <footer className="b-footer">
+      <div className="b-footer-top">
+        <div className="b-footer-brand">
+          <span className="b-brand">Beyt<span className="b-brand-dot" aria-hidden="true" /></span>
+          <p>Verified homes across Egypt, with clear monthly costs and a direct line to the broker.</p>
+        </div>
+        <div className="b-footer-cols">
+          <div><span className="b-footer-heading">Browse</span><Link href="/">Rentals in Cairo</Link><Link href="/saved">Saved homes</Link></div>
+          <div><span className="b-footer-heading">Talk to Beyt</span><a href={brokerChatUrl('Hi Muhammad, I have a question about a home on Beyt.')} target="_blank" rel="noopener noreferrer">Telegram</a><a href={whatsappUrl} target="_blank" rel="noopener noreferrer" data-testid="button-whatsapp-float">WhatsApp</a><Link href="/about">Contact form</Link></div>
+        </div>
+      </div>
+      <div className="b-footer-bottom"><span>© Beyt</span><span>Listings are reviewed before publishing. Confirm current availability with Beyt.</span></div>
+    </footer>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Listing card                                                         */
+/* ------------------------------------------------------------------ */
+
+function SaveButton({ saved, onClick, label, className = '' }: { saved: boolean; onClick: () => void; label: string; className?: string }) {
+  return (
+    <button type="button" aria-label={saved ? `Remove ${label} from saved properties` : `Save ${label}`} aria-pressed={saved} className={`b-heart${saved ? ' is-saved' : ''} ${className}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onClick(); }}>
+      <Heart size={17} fill={saved ? 'currentColor' : 'none'} strokeWidth={1.9} />
+    </button>
+  );
 }
 
 function ListingCard({ home, saved, onSave }: { home: Listing; saved: boolean; onSave: (id: string) => void }) {
+  const tag = listingTag(home);
   return (
-    <article className="property-card">
-      <div className="card-image-wrap">
-        <Link href={`/listing/${home.id}`} aria-label={`View ${home.title}`}><img className="card-image" src={home.images[0] || home.videoCover || ''} alt={`Property preview for ${home.title}`} /></Link>
-        {!home.sampleOnly && (
-          <span className="sample-pill"><span className="sample-dot" />{home.localDemo ? 'Local demo' : 'Rental listing'}</span>
-        )}
-        <button aria-label={saved ? 'Remove from saved properties' : 'Save property'} aria-pressed={saved} className={`heart-button${saved ? ' is-saved' : ''}`} onClick={() => onSave(home.id)}><Heart size={17} fill={saved ? 'currentColor' : 'none'} /></button>
-      </div>
-      <div className="card-body">
-        <div className="card-location"><MapPin size={12} />{home.area}{home.sqm ? <><span className="location-divider">·</span>{home.sqm} m²</> : null}</div>
-        <Link href={`/listing/${home.id}`} className="card-title-link">{home.title}</Link>
-        <div className="card-specs"><span><BedDouble size={13} />{home.bedrooms === 0 ? 'Studio' : `${home.bedrooms} bed`}</span><span><Bath size={13} />{home.bathrooms ? `${home.bathrooms} bath` : 'Baths —'}</span><span>{home.furnished ? 'Furnished' : home.localDemo ? 'Furnishing —' : 'Unfurnished'}</span></div>
-        <div className="card-availability"><CalendarDays size={12} />{availabilityLabel(home)}</div>
-        <div className="cost-row"><div><strong>{money(total(home))}</strong><span> / month est.</span><div className="cost-caption">Rent + building fees + utilities estimate</div></div><ArrowRight size={16} className="card-cost-arrow" /></div>
-      </div>
+    <article className="b-card">
+      <Link href={`/listing/${home.id}`} className="b-card-media" aria-label={`View ${home.title}`}>
+        {coverImage(home) ? <img src={coverImage(home)} alt={`Property preview for ${home.title}`} loading="lazy" /> : <span className="b-card-noimage"><Building2 size={28} /></span>}
+        {tag && <span className="b-card-tag">{tag}</span>}
+        {home.availableFrom && <span className="b-card-avail"><CalendarDays size={12} />From {shortDate(home.availableFrom)}</span>}
+        {home.images.length > 1 && <span className="b-card-count"><Images size={12} />{home.images.length}</span>}
+      </Link>
+      <SaveButton saved={saved} onClick={() => onSave(home.id)} label={home.title} className="b-card-heart" />
+      <Link href={`/listing/${home.id}`} className="b-card-body">
+        <span className="b-card-loc">{home.area}{home.sqm ? <> · {home.sqm} m²</> : null}</span>
+        <span className="b-card-title">{home.title}</span>
+        <span className="b-card-specs">
+          <span><BedDouble size={14} />{bedLabel(home)}</span>
+          <span><Bath size={14} />{bathLabel(home)}</span>
+          <span><Sofa size={14} />{home.furnished ? 'Furnished' : home.localDemo ? 'To confirm' : 'Unfurnished'}</span>
+        </span>
+        <span className="b-card-price"><strong>{money(total(home))}</strong><small>/ month est.</small></span>
+      </Link>
     </article>
   );
 }
 
-function HomePage({ saved, onSave, homeListings, isTelegramMiniApp, listingError }: { saved: string[]; onSave: (id: string) => void; homeListings: Listing[]; isTelegramMiniApp: boolean; listingError: string }) {
+/* ------------------------------------------------------------------ */
+/* Home                                                                 */
+/* ------------------------------------------------------------------ */
+
+function SelectPill({ label, value, onChange, children, ariaLabel }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode; ariaLabel: string }) {
+  return (
+    <label className={`b-select${value ? ' has-value' : ''}`}>
+      <span className="b-select-label">{label}</span>
+      <select aria-label={ariaLabel} value={value} onChange={(event) => onChange(event.target.value)}>{children}</select>
+      <ChevronDown size={14} aria-hidden="true" />
+    </label>
+  );
+}
+
+function HomePage({ saved, onSave, homeListings, listingError }: { saved: string[]; onSave: (id: string) => void; homeListings: Listing[]; listingError: string }) {
   const [intent, setIntent] = useState<'buy' | 'rent'>('rent');
   const [area, setArea] = useState(() => new URLSearchParams(window.location.search).get('area') || '');
   const [maxBudget, setMaxBudget] = useState('');
@@ -166,10 +260,11 @@ function HomePage({ saved, onSave, homeListings, isTelegramMiniApp, listingError
   const [short, setShort] = useState(false);
   const [internet, setInternet] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [mapOpen, setMapOpen] = useState(false);
+  const [view, setView] = useState<'grid' | 'map'>('grid');
   const [showAllListings, setShowAllListings] = useState(false);
   const [selectedId, setSelectedId] = useState('');
   const [mobileView, setMobileView] = useState<'map' | 'results'>('map');
+  const initialCount = 6;
   const filtered = useMemo(() => intent === 'rent' ? homeListings.filter((home) =>
     (!area || home.area === area) &&
     (!maxBudget || total(home) <= Number(maxBudget)) &&
@@ -181,7 +276,7 @@ function HomePage({ saved, onSave, homeListings, isTelegramMiniApp, listingError
     (!internet || home.internetIncluded) &&
     (!search || `${home.title} ${home.area} ${home.summary} Cairo Egypt`.toLowerCase().includes(search.toLowerCase()))
   ) : [], [intent, area, maxBudget, bedrooms, bathrooms, availableBy, furnished, short, internet, search, homeListings]);
-  const visibleListings = showAllListings ? filtered : filtered.slice(0, 2);
+  const visibleListings = showAllListings ? filtered : filtered.slice(0, initialCount);
   useEffect(() => {
     setShowAllListings(false);
   }, [intent, area, maxBudget, bedrooms, bathrooms, availableBy, furnished, short, internet, search]);
@@ -204,7 +299,9 @@ function HomePage({ saved, onSave, homeListings, isTelegramMiniApp, listingError
     const lowest = properties.reduce((current, candidate) => total(candidate) < total(current) ? candidate : current);
     return [{ hood, properties, lowest }];
   });
-  const activeFilterCount = Number(Boolean(area)) + Number(Boolean(bedrooms)) + Number(Boolean(maxBudget)) + Number(Boolean(bathrooms)) + Number(Boolean(availableBy)) + Number(furnished) + Number(short) + Number(internet);
+  const areaCount = (name: string) => homeListings.filter((home) => home.area === name).length;
+  const moreFilterCount = Number(Boolean(bathrooms)) + Number(furnished) + Number(short) + Number(internet);
+  const activeFilterCount = Number(Boolean(area)) + Number(Boolean(bedrooms)) + Number(Boolean(maxBudget)) + Number(Boolean(availableBy)) + moreFilterCount;
   const clearFilters = () => {
     setArea(''); setMaxBudget(''); setBedrooms(''); setBathrooms(''); setAvailableBy(''); setSearch('');
     setFurnished(false); setShort(false); setInternet(false); setShowAllListings(false);
@@ -215,7 +312,7 @@ function HomePage({ saved, onSave, homeListings, isTelegramMiniApp, listingError
     openBrokerChat(`Hi Muhammad, I'm looking to buy a residential home${locationText}. Could you help me explore current options?`);
   };
   const openRentalInquiry = () => {
-    const preferredLocation = search.trim();
+    const preferredLocation = search.trim() || area;
     const locationText = preferredLocation ? ` around ${preferredLocation}` : ' in another area of Egypt';
     const dateText = availableBy ? ` I’m looking to move in by ${formatAvailabilityDate(availableBy)}.` : '';
     openBrokerChat(`Hi Muhammad, I'm looking to rent a residential home${locationText}.${dateText} Could you help me find current options?`);
@@ -228,183 +325,213 @@ function HomePage({ saved, onSave, homeListings, isTelegramMiniApp, listingError
     }
     document.getElementById('homes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
   return (
-    <main className="page-wrap beyt-home">
-      <section className="hero clarity-home-hero">
-        <div className="home-intro-copy">
-          <h1 className="serif">Apartments for rent in Cairo</h1>
-          <p>Compare monthly rent, fees and estimated utilities across Cairo.</p>
-        </div>
+    <main className="b-page b-home">
+      <section className="b-hero">
+        <span className="b-eyebrow"><ShieldCheck size={13} />Reviewed listings · Cairo</span>
+        <h1 className="b-display">{intent === 'rent' ? <>Apartments for rent in Cairo, <em>clearly priced.</em></> : <>Buying a home in Egypt, <em>made personal.</em></>}</h1>
+        <p className="b-lede">{intent === 'rent' ? 'Compare monthly rent, building fees and estimated utilities in one honest number, then message the broker directly.' : 'Sale listings aren’t displayed yet. Tell Beyt where you’d like to buy and Muhammad will share current options.'}</p>
       </section>
-      <section className="search-panel clarity-search-panel" aria-label="Search homes across Egypt">
-        <div className="clarity-intent-row">
-          <div className="clarity-intent-tabs" role="tablist" aria-label="Choose whether to buy or rent">
-            <button type="button" role="tab" aria-selected={intent === 'buy'} className={intent === 'buy' ? 'is-active' : ''} onClick={() => { setIntent('buy'); setFiltersOpen(false); }}>Buy</button>
-            <button type="button" role="tab" aria-selected={intent === 'rent'} className={intent === 'rent' ? 'is-active' : ''} onClick={() => setIntent('rent')}>Rent</button>
-          </div>
-          {intent === 'buy' && <span className="clarity-intent-note">Ask about homes for sale across Egypt</span>}
+
+      <section className="b-search" aria-label="Search homes across Egypt">
+        <div className="b-segment" role="tablist" aria-label="Choose whether to buy or rent">
+          <button type="button" role="tab" aria-selected={intent === 'rent'} className={intent === 'rent' ? 'is-active' : ''} onClick={() => setIntent('rent')}>Rent</button>
+          <button type="button" role="tab" aria-selected={intent === 'buy'} className={intent === 'buy' ? 'is-active' : ''} onClick={() => { setIntent('buy'); setFiltersOpen(false); }}>Buy</button>
         </div>
-        <form className="clarity-location-row" role="search" onSubmit={handleSearch}>
-          <Search size={18} aria-hidden="true" />
-          <input aria-label="City, area or compound" placeholder="City, area or compound" value={search} onChange={(event) => setSearch(event.target.value)} />
-          {intent === 'rent' && <button type="button" className={`clarity-filter-toggle${filtersOpen ? ' is-open' : ''}`} aria-expanded={filtersOpen} aria-controls="home-search-filters" data-testid="button-toggle-home-filters" onClick={() => setFiltersOpen((open) => !open)}><SlidersHorizontal size={14} />Filters{activeFilterCount > 0 && <span className="clarity-filter-count">{activeFilterCount}</span>}<ChevronDown size={12} /></button>}
-          <button className="clarity-search-submit" type="submit">{intent === 'rent' ? 'Search rentals' : 'Ask about buying'}<ArrowRight size={15} /></button>
+        <form className="b-search-row" role="search" onSubmit={handleSearch}>
+          <label className="b-search-input">
+            <Search size={18} aria-hidden="true" />
+            <input aria-label="City, area or compound" placeholder={intent === 'rent' ? 'Search an area, compound or feature' : 'Where would you like to buy?'} value={search} onChange={(event) => setSearch(event.target.value)} />
+            {search && <button type="button" className="b-input-clear" aria-label="Clear search" onClick={() => setSearch('')}><X size={14} /></button>}
+          </label>
+          <button className="b-search-submit" type="submit">{intent === 'rent' ? 'Search' : 'Ask about buying'}<ArrowRight size={16} /></button>
         </form>
-        {intent === 'rent' ? <>
-          <div id="home-search-filters" className={`clarity-search-filters${filtersOpen ? ' is-open' : ''}`}>
-            <label className="clarity-quick-filter"><span>Bedrooms</span><select aria-label="Minimum bedrooms" value={bedrooms} onChange={(event) => setBedrooms(event.target.value)}><option value="">Any</option><option value="1">1 or more</option><option value="2">2 or more</option><option value="3">3 or more</option></select><ChevronDown size={13} aria-hidden="true" /></label>
-            <label className="clarity-quick-filter"><span>Monthly total up to</span><select aria-label="Maximum monthly total" value={maxBudget} onChange={(event) => setMaxBudget(event.target.value)}><option value="">Any budget</option><option value="30000">EGP 30,000</option><option value="40000">EGP 40,000</option><option value="50000">EGP 50,000</option></select><ChevronDown size={13} aria-hidden="true" /></label>
-            <div className="clarity-quick-filter clarity-quick-filter--date">
-              <label htmlFor="rental-available-by">Available by</label>
-              <div className="clarity-date-input-wrap"><CalendarDays size={13} aria-hidden="true" /><input id="rental-available-by" type="date" aria-label="Move-in date; show homes available on or before this date" value={availableBy} onChange={(event) => setAvailableBy(event.target.value)} />{availableBy && <button type="button" aria-label="Clear move-in date" onClick={() => setAvailableBy('')}><X size={12} /></button>}</div>
-            </div>
+        {intent === 'rent' && <>
+          <div className="b-filter-row" id="home-search-filters">
+            <SelectPill label="Bedrooms" ariaLabel="Minimum bedrooms" value={bedrooms} onChange={setBedrooms}>
+              <option value="">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option>
+            </SelectPill>
+            <SelectPill label="Monthly total" ariaLabel="Maximum monthly total" value={maxBudget} onChange={setMaxBudget}>
+              <option value="">Any budget</option><option value="30000">Up to EGP 30k</option><option value="40000">Up to EGP 40k</option><option value="50000">Up to EGP 50k</option>
+            </SelectPill>
+            <label className={`b-select b-select-date${availableBy ? ' has-value' : ''}`}>
+              <span className="b-select-label">Move in by</span>
+              <span className="b-select-value">{availableBy ? formatAvailabilityDate(availableBy) : 'Any date'}</span>
+              <input id="rental-available-by" type="date" aria-label="Move-in date; show homes available on or before this date" value={availableBy} onClick={(event) => { try { event.currentTarget.showPicker?.(); } catch { /* picker not supported */ } }} onChange={(event) => setAvailableBy(event.target.value)} />
+              {availableBy ? <button type="button" aria-label="Clear move-in date" onClick={(event) => { event.preventDefault(); setAvailableBy(''); }}><X size={13} /></button> : <CalendarDays size={14} aria-hidden="true" />}
+            </label>
+            <button type="button" className={`b-more-filters${filtersOpen || moreFilterCount ? ' is-active' : ''}`} aria-expanded={filtersOpen} aria-controls="home-more-filters" data-testid="button-toggle-home-filters" onClick={() => setFiltersOpen((open) => !open)}>
+              <SlidersHorizontal size={15} />More{moreFilterCount > 0 && <span className="b-count-dot">{moreFilterCount}</span>}
+            </button>
           </div>
-          {filtersOpen && <div className="clarity-filter-panel">
-            <label className="clarity-filter-select"><span className="field-label">Bathrooms</span><select className="control" aria-label="Minimum bathrooms" value={bathrooms} onChange={(event) => setBathrooms(event.target.value)}><option value="">Any</option><option value="1">1 or more</option><option value="2">2 or more</option><option value="3">3 or more</option></select></label>
-            <label className="filter-chip"><input type="checkbox" checked={furnished} onChange={(event) => setFurnished(event.target.checked)} />Furnished</label>
-            <label className="filter-chip"><input type="checkbox" checked={short} onChange={(event) => setShort(event.target.checked)} />Flexible lease terms</label>
-            <label className="filter-chip"><input type="checkbox" checked={internet} onChange={(event) => setInternet(event.target.checked)} />Internet included</label>
-            {activeFilterCount > 0 && <button type="button" className="clarity-clear-filters" onClick={clearFilters}>Clear all</button>}
+          {filtersOpen && <div className="b-more-panel" id="home-more-filters">
+            <div className="b-more-group">
+              <span className="b-select-label">Bathrooms</span>
+              <div className="b-chip-set" role="group" aria-label="Minimum bathrooms">
+                {['', '1', '2', '3'].map((value) => <button type="button" key={value || 'any'} className={`b-chip${bathrooms === value ? ' is-active' : ''}`} aria-pressed={bathrooms === value} onClick={() => setBathrooms(value)}>{value ? `${value}+` : 'Any'}</button>)}
+              </div>
+            </div>
+            <div className="b-more-group">
+              <span className="b-select-label">Features</span>
+              <div className="b-chip-set">
+                <button type="button" className={`b-chip${furnished ? ' is-active' : ''}`} aria-pressed={furnished} onClick={() => setFurnished((value) => !value)}><Sofa size={14} />Furnished</button>
+                <button type="button" className={`b-chip${short ? ' is-active' : ''}`} aria-pressed={short} onClick={() => setShort((value) => !value)}><CalendarDays size={14} />Flexible lease</button>
+                <button type="button" className={`b-chip${internet ? ' is-active' : ''}`} aria-pressed={internet} onClick={() => setInternet((value) => !value)}><Wifi size={14} />Internet included</button>
+              </div>
+            </div>
           </div>}
-        </> : <p className="clarity-buyer-guidance">Sale listings aren’t displayed yet. Share your preferred location above to ask Beyt about buying anywhere in Egypt.</p>}
+        </>}
       </section>
-      {intent === 'rent' && homeListings.length > 0 && <section className="home-neighborhoods" aria-label="Explore Cairo neighborhoods">
-        <div className="home-neighborhood-head"><h2>Explore by area</h2><button type="button" className="home-map-link" onClick={() => { setMapOpen(true); document.getElementById('map-discovery')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}><MapPinned size={14} />View map<ArrowRight size={13} /></button></div>
-        <div className="neighborhood-chips">
-          {neighborhoods.map((hood) => <button type="button" key={hood.name} className={`neighborhood-chip${area === hood.name ? ' is-active' : ''}`} onClick={() => selectArea(area === hood.name ? '' : hood.name)} aria-pressed={area === hood.name} data-testid={`button-area-${hood.name.toLowerCase().replace(/\s+/g, '-')}`}>
-            <span><strong>{hood.name}</strong><small>{filtered.filter((home) => home.area === hood.name).length} homes</small></span>
+
+      {intent === 'rent' && homeListings.length > 0 && <section className="b-areas" aria-label="Explore Cairo neighborhoods">
+        <div className="b-area-scroll">
+          <button type="button" className={`b-area${!area ? ' is-active' : ''}`} aria-pressed={!area} onClick={() => setArea('')}>All areas<small>{homeListings.length}</small></button>
+          {neighborhoods.map((hood) => <button type="button" key={hood.name} className={`b-area${area === hood.name ? ' is-active' : ''}`} onClick={() => selectArea(area === hood.name ? '' : hood.name)} aria-pressed={area === hood.name} data-testid={`button-area-${hood.name.toLowerCase().replace(/\s+/g, '-')}`}>
+            {hood.name}<small>{areaCount(hood.name)}</small>
           </button>)}
         </div>
       </section>}
-      <section id="homes" className="clarity-results map-discovery">
-        <div className="section-head"><div>{intent === 'rent' ? <h2 className="serif">Homes in Cairo</h2> : <><div className="eyebrow">Egypt-wide buyer enquiry</div><h2 className="serif">Tell us where you’d like to buy.</h2></>}</div></div>
-        {intent === 'rent' && filtered.length > 0 && <div className="home-feed-meta"><span>{visibleListings.length} of {filtered.length} homes in Cairo</span><span className="home-preview-disclosure"><Info size={13} />Estimated totals include fees &amp; utilities; confirm availability</span></div>}
-        {intent === 'rent' && filtered.length > 0 && <div className="listing-grid home-listing-grid">{visibleListings.map((home) => <ListingCard key={home.id} home={home} saved={saved.includes(home.id)} onSave={onSave} />)}</div>}
-        {intent === 'rent' && filtered.length > 2 && <button type="button" className="home-show-more" aria-expanded={showAllListings} data-testid="button-toggle-home-listings" onClick={() => setShowAllListings((showing) => !showing)}>{showAllListings ? 'Show fewer homes' : `See all ${filtered.length} homes`}<ChevronDown size={14} aria-hidden="true" /></button>}
-        {intent === 'rent' && mapOpen && <div className="mobile-discovery-tabs" role="tablist" aria-label="Browse view">
-          <button type="button" role="tab" aria-selected={mobileView === 'map'} className={mobileView === 'map' ? 'is-active' : ''} onClick={() => setMobileView('map')} data-testid="tab-map-view"><MapPin size={15} />Map</button>
-          <button type="button" role="tab" aria-selected={mobileView === 'results'} className={mobileView === 'results' ? 'is-active' : ''} onClick={() => setMobileView('results')} data-testid="tab-results-view">Matching rentals <span>{filtered.length}</span></button>
-        </div>}
-        {intent === 'buy' ? <div className="empty-state map-empty-state clarity-buyer-state"><Compass size={25} /><h2>Looking to buy a home in Egypt?</h2><p>Sale listings aren’t displayed yet. Share a city or area with Beyt to ask about buying opportunities.</p><button type="button" className="primary-button" onClick={openBuyerInquiry}>Ask Beyt about buying<ArrowRight size={15} /></button></div> : filtered.length ? <div id="map-discovery" className={`home-map-discovery${mapOpen ? ' is-open' : ''}`}><div className="home-map-heading"><div><span className="eyebrow">A little more local context</span><h3>Browse homes on the map</h3></div><button type="button" className="home-map-link" onClick={() => setMapOpen((open) => !open)} aria-expanded={mapOpen}>{mapOpen ? 'Close map' : 'Open map'}<ChevronDown size={14} /></button></div>
-          {mapOpen && <div className="discovery-layout">
-          <section className={`illustrative-map${mobileView === 'results' ? ' mobile-hidden' : ''}`} aria-label="Illustrative Cairo rental map">
-            <div className="map-topline"><span><MapPin size={13} /> Greater Cairo</span><span className="map-scale">Neighbourhood view</span></div>
-            <div className="map-canvas">
-              <div className="map-river" aria-hidden="true" />
-              <div className="map-roads map-road-a" aria-hidden="true" /><div className="map-roads map-road-b" aria-hidden="true" /><div className="map-roads map-road-c" aria-hidden="true" />
-              <div className="map-grid-lines" aria-hidden="true" />
-              <span className="map-city-label city-label-center">CAIRO</span><span className="map-city-label city-label-east">EAST CAIRO</span><span className="map-city-label city-label-south">SOUTH</span>
-              {neighborhoods.map((hood) => {
-                const count = filtered.filter((home) => home.area === hood.name).length;
-                const point = areaPositions[hood.name];
-                return <button type="button" key={hood.name} className={`map-area-label${area === hood.name ? ' is-active' : ''}${count ? '' : ' is-muted'}`} style={{ left: `${point.x}%`, top: `${point.y}%` }} onClick={() => selectArea(hood.name)} aria-label={`Show ${count} matching properties in ${hood.name}`} data-testid={`map-area-${hood.name.toLowerCase().replace(/\s+/g, '-')}`}><span>{hood.name}</span>{count > 1 && <small>{count}</small>}</button>;
-              })}
-              {areaGroups.map(({ hood, properties, lowest }) => {
-                const point = areaPositions[hood.name];
-                const isSelectedArea = selectedHome?.area === hood.name;
-                return <button type="button" key={`price-${hood.name}`} className={`map-price-marker${isSelectedArea ? ' is-selected' : ''}`} style={{ left: `${Math.min(point.x + 5, 87)}%`, top: `${Math.min(point.y + 8, 86)}%` }} onClick={() => setSelectedId(lowest.id)} aria-label={`Select rentals in ${hood.name}: ${properties.length} matching, from ${compactMoney(total(lowest))} per month estimate`} aria-pressed={isSelectedArea} data-testid={`map-marker-${hood.name.toLowerCase().replace(/\s+/g, '-')}`}><MapPin size={12} /><span>From {compactMoney(total(lowest))} /mo</span><small>{properties.length}</small></button>;
-              })}
-              <div className="map-disclosure"><strong>Illustrative, not to scale</strong><span>Approximate neighbourhood markers only; no exact addresses.</span></div>
+
+      <section id="homes" className="b-results">
+        {intent === 'buy' ? <div className="b-empty b-empty-feature">
+          <span className="b-empty-icon"><KeyRound size={22} /></span>
+          <h2 className="b-title">Looking to buy a home in Egypt?</h2>
+          <p>Sale listings aren’t displayed yet. Share a city or area and Beyt will help you explore buying opportunities.</p>
+          <button type="button" className="b-btn b-btn-primary" onClick={openBuyerInquiry}>Ask Beyt about buying<ArrowRight size={16} /></button>
+        </div> : filtered.length ? <>
+          <div className="b-results-head">
+            <div>
+              <h2 className="b-title">{filtered.length} {filtered.length === 1 ? 'home' : 'homes'}{area ? ` in ${area}` : ' in Cairo'}</h2>
+              <p className="b-results-note"><Info size={13} />Totals include rent, building fees and estimated utilities.</p>
             </div>
-            {selectedHome && <article className="map-preview" aria-label={`Selected rental: ${selectedHome.title}`} data-testid="card-selected-property">
-              <Link href={`/listing/${selectedHome.id}`} className="map-preview-image-link" aria-label={`View ${selectedHome.title}`}><img src={selectedHome.images[0] || selectedHome.videoCover || ''} alt={`Property preview for ${selectedHome.title}`} /></Link>
-              <div className="map-preview-body">
-                <div className="map-preview-head"><span className="eyebrow">{selectedHome.area} · Cairo</span><button className={`map-save-button${saved.includes(selectedHome.id) ? ' is-saved' : ''}`} type="button" onClick={() => onSave(selectedHome.id)} aria-label={saved.includes(selectedHome.id) ? 'Remove selected rental from saved properties' : 'Save selected rental'} aria-pressed={saved.includes(selectedHome.id)} data-testid={`button-save-map-${selectedHome.id}`}><Heart size={16} fill={saved.includes(selectedHome.id) ? 'currentColor' : 'none'} /></button></div>
-                <Link href={`/listing/${selectedHome.id}`} className="map-preview-title" data-testid={`link-selected-listing-${selectedHome.id}`}>{selectedHome.title}</Link>
-                <div className="map-preview-facts"><span><BedDouble size={13} />{selectedHome.bedrooms} bed</span><span><Bath size={13} />{selectedHome.bathrooms} bath</span><span><Ruler size={13} />{selectedHome.sqm} m²</span></div>
-                <div className="map-preview-availability"><CalendarDays size={11} />{availabilityLabel(selectedHome)}</div>
-                <div className="map-preview-price"><strong>{money(total(selectedHome))}</strong><span>EGP/month estimate</span></div>
+            <div className="b-results-tools">
+              {activeFilterCount > 0 && <button type="button" className="b-text-button" onClick={clearFilters} data-testid="button-clear-search">Clear filters</button>}
+              <div className="b-view-toggle" role="tablist" aria-label="Browse view">
+                <button type="button" role="tab" aria-selected={view === 'grid'} className={view === 'grid' ? 'is-active' : ''} onClick={() => setView('grid')}><LayoutGrid size={15} />List</button>
+                <button type="button" role="tab" aria-selected={view === 'map'} className={view === 'map' ? 'is-active' : ''} onClick={() => setView('map')} data-testid="tab-map-view"><MapIcon size={15} />Map</button>
               </div>
-            </article>}
-          </section>
-          <section className={`matching-panel${mobileView === 'map' ? ' mobile-hidden' : ''}`} aria-label="Matching Cairo rental properties">
-            <div className="matching-panel-heading"><div><h3>Matching rentals</h3></div><span>{filtered.length} found</span></div>
-            <div className="matching-list">
-              {filtered.map((home) => <button type="button" key={home.id} className={`matching-row${selectedHome?.id === home.id ? ' is-selected' : ''}`} onClick={() => { setSelectedId(home.id); setMobileView('map'); }} aria-pressed={selectedHome?.id === home.id} data-testid={`result-property-${home.id}`}>
-                <img src={home.images[0] || home.videoCover || ''} alt="" />
-                <span className="matching-row-copy"><span className="matching-area">{home.area}{home.sqm ? ` · ${home.sqm} m²` : ''}</span><strong>{home.title}</strong><span className="matching-facts">{home.bedrooms === 0 ? 'Studio' : `${home.bedrooms} bed`} <i /> {home.bathrooms ? `${home.bathrooms} bath` : 'Baths —'}</span><span className="matching-availability"><CalendarDays size={11} />{availabilityLabel(home)}</span><span className="matching-cost">{money(total(home))}<small> / month est.</small></span></span><ArrowRight size={15} className="matching-arrow" />
-              </button>)}
             </div>
-            <p className="matching-footnote">Monthly estimate combines rent, building fees and estimated utilities. Confirm details directly.</p>
-          </section>
-        </div>}</div> : <div className="empty-state map-empty-state" data-testid="status-no-results"><Compass size={25} /><h2>{listingError ? 'Listings could not load' : homeListings.length ? 'No rentals match these filters' : 'Current rentals are being added'}</h2><p>{listingError || (homeListings.length ? availableBy ? `No listings with an availability date on or before ${formatAvailabilityDate(availableBy)} match. Try changing your filters or ask Beyt to confirm current options.` : 'Try changing your filters or ask Beyt about current rentals in this area.' : 'We’re adding current listings. Contact Beyt for available rentals while the listings are being prepared.')}</p><div className="clarity-empty-actions"><button type="button" className="secondary-button" onClick={listingError ? () => window.location.reload() : clearFilters} data-testid={listingError ? 'button-retry-listings' : 'button-clear-search'}>{listingError ? 'Try again' : 'Clear search'}</button><button type="button" className="primary-button" onClick={openRentalInquiry}>Ask about this area<ArrowRight size={15} /></button></div></div>}
+          </div>
+
+          {view === 'grid' ? <>
+            <div className="b-grid">{visibleListings.map((home) => <ListingCard key={home.id} home={home} saved={saved.includes(home.id)} onSave={onSave} />)}</div>
+            {filtered.length > initialCount && <button type="button" className="b-show-more" aria-expanded={showAllListings} data-testid="button-toggle-home-listings" onClick={() => setShowAllListings((showing) => !showing)}>{showAllListings ? 'Show fewer homes' : `Show all ${filtered.length} homes`}<ChevronDown size={15} aria-hidden="true" className={showAllListings ? 'is-flipped' : ''} /></button>}
+          </> : <div id="map-discovery" className="b-map-layout">
+            <div className="b-map-switch" role="tablist" aria-label="Map or list">
+              <button type="button" role="tab" aria-selected={mobileView === 'map'} className={mobileView === 'map' ? 'is-active' : ''} onClick={() => setMobileView('map')}><MapPin size={14} />Map</button>
+              <button type="button" role="tab" aria-selected={mobileView === 'results'} className={mobileView === 'results' ? 'is-active' : ''} onClick={() => setMobileView('results')} data-testid="tab-results-view">Matches <span>{filtered.length}</span></button>
+            </div>
+            <section className={`b-map${mobileView === 'results' ? ' is-mobile-hidden' : ''}`} aria-label="Illustrative Cairo rental map">
+              <div className="b-map-canvas">
+                <div className="b-map-river" aria-hidden="true" />
+                <div className="b-map-road b-map-road-a" aria-hidden="true" /><div className="b-map-road b-map-road-b" aria-hidden="true" /><div className="b-map-road b-map-road-c" aria-hidden="true" />
+                <span className="b-map-label" style={{ left: '30%', top: '20%' }}>CAIRO</span><span className="b-map-label" style={{ left: '76%', top: '28%' }}>EAST CAIRO</span><span className="b-map-label" style={{ left: '38%', top: '88%' }}>SOUTH</span>
+                {neighborhoods.map((hood) => {
+                  const count = filtered.filter((home) => home.area === hood.name).length;
+                  const point = areaPositions[hood.name];
+                  return <button type="button" key={hood.name} className={`b-map-area${area === hood.name ? ' is-active' : ''}${count ? '' : ' is-muted'}`} style={{ left: `${point.x}%`, top: `${point.y}%` }} onClick={() => selectArea(hood.name)} aria-label={`Show ${count} matching properties in ${hood.name}`} data-testid={`map-area-${hood.name.toLowerCase().replace(/\s+/g, '-')}`}>{hood.name}</button>;
+                })}
+                {areaGroups.map(({ hood, properties, lowest }) => {
+                  const point = areaPositions[hood.name];
+                  const isSelectedArea = selectedHome?.area === hood.name;
+                  return <button type="button" key={`price-${hood.name}`} className={`b-map-pin${isSelectedArea ? ' is-selected' : ''}`} style={{ left: `${Math.min(point.x + 5, 87)}%`, top: `${Math.min(point.y + 8, 86)}%` }} onClick={() => setSelectedId(lowest.id)} aria-label={`Select rentals in ${hood.name}: ${properties.length} matching, from ${compactMoney(total(lowest))} per month estimate`}>
+                    {compactMoney(total(lowest))}<small>/mo</small>{properties.length > 1 && <i>{properties.length}</i>}
+                  </button>;
+                })}
+                <div className="b-map-note"><strong>Illustrative, not to scale</strong><span>Approximate neighbourhood markers only; no exact addresses.</span></div>
+              </div>
+              {selectedHome && <Link href={`/listing/${selectedHome.id}`} className="b-map-preview" aria-label={`Selected rental: ${selectedHome.title}`} data-testid="card-selected-property">
+                <img src={coverImage(selectedHome)} alt="" />
+                <span className="b-map-preview-body">
+                  <span className="b-card-loc">{selectedHome.area} · Cairo</span>
+                  <strong className="b-map-preview-title" data-testid={`link-selected-listing-${selectedHome.id}`}>{selectedHome.title}</strong>
+                  <span className="b-card-specs"><span><BedDouble size={13} />{bedLabel(selectedHome)}</span><span><Bath size={13} />{bathLabel(selectedHome)}</span>{selectedHome.sqm ? <span><Ruler size={13} />{selectedHome.sqm} m²</span> : null}</span>
+                  <span className="b-card-price"><strong>{money(total(selectedHome))}</strong><small>/ month est.</small></span>
+                </span>
+                <ArrowUpRight size={18} className="b-map-preview-arrow" />
+              </Link>}
+            </section>
+            <section className={`b-match-list${mobileView === 'map' ? ' is-mobile-hidden' : ''}`} aria-label="Matching Cairo rental properties">
+              {filtered.map((home) => <button type="button" key={home.id} className={`b-match${selectedHome?.id === home.id ? ' is-selected' : ''}`} onClick={() => { setSelectedId(home.id); setMobileView('map'); }} aria-pressed={selectedHome?.id === home.id} data-testid={`result-property-${home.id}`}>
+                <img src={coverImage(home)} alt="" />
+                <span className="b-match-copy">
+                  <span className="b-card-loc">{home.area}{home.sqm ? ` · ${home.sqm} m²` : ''}</span>
+                  <strong>{home.title}</strong>
+                  <span className="b-match-meta">{bedLabel(home)} · {bathLabel(home)}</span>
+                  <span className="b-match-price">{money(total(home))}<small> / mo</small></span>
+                </span>
+                <SaveButton saved={saved.includes(home.id)} onClick={() => onSave(home.id)} label={home.title} className="b-match-heart" />
+              </button>)}
+            </section>
+          </div>}
+        </> : <div className="b-empty" data-testid="status-no-results">
+          <span className="b-empty-icon"><Compass size={22} /></span>
+          <h2 className="b-title">{listingError ? 'Listings could not load' : homeListings.length ? 'No rentals match these filters' : 'Current rentals are being added'}</h2>
+          <p>{listingError || (homeListings.length ? availableBy ? `No listings with an availability date on or before ${formatAvailabilityDate(availableBy)} match. Try changing your filters or ask Beyt to confirm current options.` : 'Try changing your filters or ask Beyt about current rentals in this area.' : 'We’re adding current listings. Contact Beyt for available rentals while the listings are being prepared.')}</p>
+          <div className="b-empty-actions">
+            <button type="button" className="b-btn b-btn-ghost" onClick={listingError ? () => window.location.reload() : clearFilters} data-testid={listingError ? 'button-retry-listings' : 'button-clear-search'}>{listingError ? 'Try again' : 'Clear search'}</button>
+            <button type="button" className="b-btn b-btn-primary" onClick={openRentalInquiry}>Ask about this area<ArrowRight size={16} /></button>
+          </div>
+        </div>}
       </section>
+
+      {intent === 'rent' && <section className="b-promise" aria-label="How Beyt works">
+        <div><span className="b-promise-num">01</span><h3>Reviewed before publishing</h3><p>Every listing is checked by Beyt before it goes live.</p></div>
+        <div><span className="b-promise-num">02</span><h3>One honest monthly number</h3><p>Rent, building fees and an estimate for utilities, together.</p></div>
+        <div><span className="b-promise-num">03</span><h3>Talk to a real broker</h3><p>Message Muhammad on Telegram or WhatsApp. You review every message first.</p></div>
+      </section>}
       <Footer />
     </main>
   );
 }
 
-function ListingPhotoGallery({ home, activePhoto, onSelectPhoto, onOpenViewer }: {
-  home: Listing;
-  activePhoto: number;
-  onSelectPhoto: (index: number) => void;
-  onOpenViewer: () => void;
-}) {
-  const photos = home.images.length ? home.images : home.videoCover ? [home.videoCover] : [];
-  const imageCount = photos.length;
-  return <>
-    <section className="detail-gallery inspired-gallery" aria-label="Rental property photos">
-      {imageCount > 0 ? <>
-        <button type="button" className="inspired-gallery-main" onClick={onOpenViewer} aria-label={`Open sample photo ${activePhoto + 1} of ${imageCount}`}>
-          <img src={photos[activePhoto]} alt={`Property view ${activePhoto + 1} of ${home.title}`} />
-          <span className="inspired-image-wash" aria-hidden="true" />
-          <span className="inspired-image-count">PROPERTY PHOTO&nbsp;&nbsp; {String(activePhoto + 1).padStart(2, '0')} / {String(imageCount).padStart(2, '0')}</span>
-          <span className="inspired-photo-flag"><Camera size={14} />View all photos</span>
-        </button>
-        <div className="inspired-gallery-side" aria-label="More sample photos">
-          {photos.map((src, index) => index !== activePhoto && <button key={`${home.id}-side-${index}`} type="button" aria-label={`Show property photo ${index + 1}`} onClick={() => onSelectPhoto(index)}>
-            <img src={src} alt="" />
-          </button>)}
-        </div>
-      </> : <div className="inspired-gallery-empty">Photos are not available for this listing.</div>}
-    </section>
-    {imageCount > 1 && <div className="inspired-thumb-row" role="group" aria-label="Choose a property photo">
-      {photos.map((src, index) => <button className={`inspired-thumb${activePhoto === index ? ' is-active' : ''}`} key={`${home.id}-thumb-${index}`} type="button" aria-label={`Show photo ${index + 1} of ${imageCount}`} aria-pressed={activePhoto === index} onClick={() => onSelectPhoto(index)}>
-        <img src={src} alt="" />
+/* ------------------------------------------------------------------ */
+/* Listing detail                                                       */
+/* ------------------------------------------------------------------ */
+
+function ListingPhotoGallery({ home, photos, onOpenViewer }: { home: Listing; photos: string[]; onOpenViewer: (index: number) => void }) {
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [current, setCurrent] = useState(0);
+  if (!photos.length) return <div className="b-gallery-empty"><Building2 size={28} />Photos are not available for this listing.</div>;
+  const onScroll = () => {
+    const strip = stripRef.current;
+    if (strip) setCurrent(Math.round(strip.scrollLeft / strip.clientWidth));
+  };
+  return <section className={`b-gallery b-gallery-${Math.min(photos.length, 5)}`} aria-label="Rental property photos">
+    <div className="b-gallery-mosaic">
+      {photos.slice(0, 5).map((src, index) => <button key={`${home.id}-m-${index}`} type="button" className="b-gallery-tile" onClick={() => onOpenViewer(index)} aria-label={`Open photo ${index + 1} of ${photos.length}`}>
+        <img src={src} alt={index === 0 ? `Property view 1 of ${home.title}` : ''} />
       </button>)}
-      <span className="inspired-thumb-count">Property photos</span>
-    </div>}
-  </>;
-}
-
-function InspiredRelatedCard({ home, saved, onSave }: { home: Listing; saved: boolean; onSave: (id: string) => void }) {
-  return <article className="inspired-related-card">
-    <Link href={`/listing/${home.id}`} className="inspired-related-image" aria-label={`View ${home.title}`}>
-      <img src={home.images[0] || home.videoCover || ''} alt={`Property preview for ${home.title}`} />
-      <span>{home.sampleOnly ? 'Sample preview' : home.localDemo ? 'Local demo' : 'Rental listing'}</span>
-    </Link>
-    <button type="button" className={`inspired-related-save${saved ? ' is-saved' : ''}`} onClick={() => onSave(home.id)} aria-label={saved ? `Remove ${home.title} from saved properties` : `Save ${home.title}`} aria-pressed={saved}>
-      <Heart size={15} fill={saved ? 'currentColor' : 'none'} />
-    </button>
-    <div className="inspired-related-body">
-      <div className="inspired-related-area">{home.area} <span>·</span> Cairo</div>
-      <Link href={`/listing/${home.id}`} className="inspired-related-title">{home.title}</Link>
-      <div className="inspired-related-specs"><span>{home.bedrooms === 0 ? 'Studio' : `${home.bedrooms} bed`}</span><span>{home.bathrooms ? `${home.bathrooms} bath` : 'Baths —'}</span><span>{home.sqm ? `${home.sqm} m²` : 'Size —'}</span></div>
-      <div className="inspired-related-cost"><strong>{money(total(home))}</strong><span>/ month est.</span></div>
-      <div className="inspired-related-caption">Illustrative monthly estimate, including fees and utilities</div>
     </div>
-  </article>;
+    <div className="b-gallery-strip" ref={stripRef} onScroll={onScroll}>
+      {photos.map((src, index) => <button key={`${home.id}-s-${index}`} type="button" onClick={() => onOpenViewer(index)} aria-label={`Open photo ${index + 1} of ${photos.length}`}><img src={src} alt="" /></button>)}
+    </div>
+    <span className="b-gallery-counter">{current + 1} / {photos.length}</span>
+    <button type="button" className="b-gallery-all" onClick={() => onOpenViewer(0)}><Grid2x2 size={15} />Show all {photos.length} photos</button>
+  </section>;
 }
 
-function ListingPage({ saved, onSave, onTour, homeListings }: { saved: string[]; onSave: (id: string) => void; onTour: (id: string) => void; homeListings: Listing[] }) {
+function Fact({ icon, label, value }: { icon: ReactNode; label: string; value: ReactNode }) {
+  return <div className="b-fact">{icon}<span><small>{label}</small><strong>{value}</strong></span></div>;
+}
+
+function ListingPage({ saved, onSave, onTour, homeListings, loaded }: { saved: string[]; onSave: (id: string) => void; onTour: (id: string) => void; homeListings: Listing[]; loaded: boolean }) {
   const [, params] = useRoute('/listing/:id');
   const home = homeListings.find((item) => item.id === params?.id);
   const photos = home ? (home.images.length ? home.images : home.videoCover ? [home.videoCover] : []) : [];
   const [activePhoto, setActivePhoto] = useState(0);
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
-  useEffect(() => { setActivePhoto(0); }, [home?.id]);
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  useEffect(() => { setActivePhoto(0); window.scrollTo(0, 0); }, [home?.id]);
   useEffect(() => {
     if (!photoViewerOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setPhotoViewerOpen(false);
-      if (event.key === 'ArrowLeft' && photos.length) {
-        setActivePhoto((current) => (current - 1 + photos.length) % photos.length);
-      }
-      if (event.key === 'ArrowRight' && photos.length) {
-        setActivePhoto((current) => (current + 1) % photos.length);
-      }
+      if (event.key === 'ArrowLeft' && photos.length) setActivePhoto((current) => (current - 1 + photos.length) % photos.length);
+      if (event.key === 'ArrowRight' && photos.length) setActivePhoto((current) => (current + 1) % photos.length);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
@@ -412,127 +539,137 @@ function ListingPage({ saved, onSave, onTour, homeListings }: { saved: string[];
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [photoViewerOpen, photos.length]);
-  if (!home) return <main className="page-wrap"><div className="page-title"><h1>Property not found</h1><Link href="/" className="subtle-link">Back to rentals</Link></div></main>;
+  if (!home) return <main className="b-page"><div className="b-empty b-empty-page">{loaded ? <><span className="b-empty-icon"><Compass size={22} /></span><h1 className="b-title">Property not found</h1><p>This listing may have been rented or paused.</p><Link href="/" className="b-btn b-btn-primary">Back to rentals<ArrowRight size={16} /></Link></> : <p>Loading property…</p>}</div></main>;
   const hood = neighborhoods.find((item) => item.name === home.neighborhood) ?? {
     name: home.area, expatFriendliness: 'Local context to confirm', noise: 'Ask the broker about the immediate area',
     internetReliability: 'Confirm provider options at this address', powerCuts: 'Confirm building backup arrangements',
     waterPressure: 'Check during a property visit', highlights: 'Ask the broker for local area information.',
   };
   const isTestListing = Boolean(home.sampleOnly || home.localDemo);
+  const isSaved = saved.includes(home.id);
+  const city = home.localDemo ? 'Egypt' : 'Cairo';
   const similarHomes = homeListings
     .filter((item) => item.id !== home.id)
     .sort((a, b) => Number(b.neighborhood === home.neighborhood) - Number(a.neighborhood === home.neighborhood) || Math.abs(a.bedrooms - home.bedrooms) - Math.abs(b.bedrooms - home.bedrooms))
     .slice(0, 3);
   const availabilityCaption = home.sampleOnly ? 'Example availability' : home.localDemo ? home.availableFrom ? 'Entered availability' : 'Availability to confirm' : home.availableFrom ? 'Available from' : 'Availability';
   const availabilityDate = home.availableFrom ? formatAvailabilityDate(home.availableFrom) : 'To confirm';
+  const hasExtras = Boolean(home.monthlyFees || home.utilitiesEstimate);
   const showPhoto = (index: number) => {
     if (photos.length) setActivePhoto((index + photos.length) % photos.length);
   };
-  return (
-    <main className="page-wrap detail-layout inspired-layout">
-      <div className="inspired-story">
-        <Link href="/" className="detail-back inspired-crumb"><ArrowLeft size={15} />Back to rentals</Link>
-        <ListingPhotoGallery home={home} activePhoto={activePhoto} onSelectPhoto={showPhoto} onOpenViewer={() => setPhotoViewerOpen(true)} />
-        {home.videoUrl && <div className="inspired-listing-video"><video src={home.videoUrl} poster={home.videoCover} controls preload="metadata" aria-label={`Video tour of ${home.title}`} /><span>Property video</span></div>}
-        <section className="inspired-intro">
-          <span className="sample-pill detail-sample-pill">{home.sampleOnly ? 'Sample rental · not a live offer' : home.localDemo ? 'Local demo listing · not shared' : 'Rental listing · availability to confirm'}</span>
-          <div className="eyebrow detail-eyebrow">{home.area} · {home.localDemo ? 'Egypt' : 'Cairo'}</div>
-          <div className="inspired-heading">
-            <h1 className="serif">{home.title}</h1>
-            <button type="button" className={`detail-save${saved.includes(home.id) ? ' is-saved' : ''}`} onClick={() => onSave(home.id)} aria-label={saved.includes(home.id) ? 'Remove property from saved properties' : 'Save property'} aria-pressed={saved.includes(home.id)}>
-              <Heart size={16} fill={saved.includes(home.id) ? 'currentColor' : 'none'} />{saved.includes(home.id) ? 'Saved' : 'Save'}
-            </button>
-          </div>
-          <div className="inspired-location-line"><MapPin size={14} /><span>{home.area}, {home.localDemo ? 'Egypt' : 'Cairo'}</span><span aria-hidden="true">·</span><span>Area context only</span></div>
-          <p className="detail-summary">{home.summary}</p>
-          <div className="inspired-attributes" aria-label="Property attributes">
-            <div className="inspired-attribute"><BedDouble size={18} /><span><small>Bedrooms</small><strong>{home.bedrooms === 0 ? 'Studio' : home.bedrooms}</strong></span></div>
-            <div className="inspired-attribute"><Bath size={18} /><span><small>Bathrooms</small><strong>{home.bathrooms || '—'}</strong></span></div>
-            <div className="inspired-attribute"><Ruler size={18} /><span><small>Interior area</small><strong>{home.sqm || '—'}{home.sqm ? ' m²' : ''}</strong></span></div>
-            <div className="inspired-attribute"><Sofa size={18} /><span><small>Furnishing</small><strong>{home.furnished ? 'Furnished' : home.localDemo ? 'To confirm' : 'Unfurnished'}</strong></span></div>
-            {home.floor !== undefined && <div className="inspired-attribute"><Building2 size={18} /><span><small>Floor</small><strong>{home.floor}</strong></span></div>}
-          </div>
-          <div className="inspired-availability"><CalendarDays size={14} /><span><small>{availabilityCaption}</small>{home.availableFrom ? ` · ${availabilityDate}` : home.localDemo ? '' : ' · To confirm'}</span></div>
-        </section>
+  const statusLabel = home.sampleOnly ? 'Sample rental · not a live offer' : home.localDemo ? 'Local demo listing · not shared' : 'Reviewed rental listing';
+  const amenities = [
+    { show: home.furnished || !home.localDemo, icon: <Sofa size={16} />, label: home.furnished ? 'Furnished' : 'Unfurnished' },
+    { show: home.internetIncluded, icon: <Wifi size={16} />, label: 'Internet included' },
+    { show: Boolean(home.airConditioning), icon: <Snowflake size={16} />, label: 'Air conditioning' },
+    { show: Boolean(home.elevator), icon: <Building2 size={16} />, label: 'Elevator' },
+    { show: true, icon: <CalendarDays size={16} />, label: home.localDemo ? 'Lease terms to confirm' : home.shortTerm ? 'Flexible terms to ask about' : 'Longer lease' },
+  ].filter((item) => item.show);
 
-        <section className="inspired-accordion-list" aria-label="More rental information">
-          <details className="inspired-accordion">
-            <summary>
-              <span className="inspired-accordion-icon"><Building2 size={17} /></span>
-              <span className="inspired-accordion-title"><strong>Building &amp; lease details</strong><small>{home.rules.length} notes to review</small></span>
-              <ChevronDown size={18} className="inspired-accordion-chevron" aria-hidden="true" />
-            </summary>
-            <div className="inspired-accordion-content">
-              <div className="inspired-detail-pills">
-                {(home.furnished || !home.localDemo) && <span><Sofa size={14} />{home.furnished ? 'Furnished' : 'Unfurnished'}</span>}
-                {home.internetIncluded && <span><Wifi size={14} />WiFi</span>}
-                {home.airConditioning && <span><Snowflake size={14} />AC</span>}
-                {home.elevator && <span><Building2 size={14} />Elevator</span>}
-                <span><CalendarDays size={14} />{home.localDemo ? 'Lease terms to confirm' : home.shortTerm ? 'Flexible terms to ask about' : 'Longer lease'}</span>
-              </div>
-              <div className="rule-list">{home.rules.map((rule) => <div key={rule}><Check size={14} />{rule}</div>)}</div>
-              <p className="inspired-small-note">{home.sampleOnly ? 'Sample information only. Confirm current availability, lease terms, services and fees directly before making a commitment.' : home.localDemo ? 'This listing was created in the local demo and is visible only in this browser. Confirm all details directly.' : 'Confirm rental availability, lease terms, services and fees directly before making a commitment.'}</p>
-            </div>
-          </details>
-          <details className="inspired-accordion" id="area-overview">
-            <summary>
-              <span className="inspired-accordion-icon"><MapPinned size={17} /></span>
-              <span className="inspired-accordion-title"><strong>About {home.neighborhood === 'Other' ? home.area : home.neighborhood}</strong><small>Area context · not an exact address</small></span>
-              <ChevronDown size={18} className="inspired-accordion-chevron" aria-hidden="true" />
-            </summary>
-            <div className="inspired-accordion-content inspired-neighborhood-content">
-              <p>{hood.highlights}</p>
-              <div className="metric"><span>Street feel</span><strong>{hood.noise.split(';')[0]}</strong></div>
-              <div className="metric"><span>Internet</span><strong>{hood.internetReliability}</strong></div>
-              <div className="metric"><span>Power cuts</span><strong>{hood.powerCuts}</strong></div>
-              <div className="inspired-area-note"><MapPin size={14} /><span>Area-level context only. The exact property address is not shown. These sample notes are not live local reports or a safety guarantee.</span></div>
-              <Link href="/about" className="subtle-link">About Beyt <ArrowRight size={13} /></Link>
-            </div>
-          </details>
-        </section>
+  return (
+    <main className="b-page b-detail">
+      <div className="b-detail-top">
+        <Link href="/" className="b-back"><ArrowLeft size={16} />All rentals</Link>
+        <SaveButton saved={isSaved} onClick={() => onSave(home.id)} label={home.title} className="b-detail-heart" />
       </div>
-      <aside className="cost-card clarity-cost-card inspired-cost-card" aria-label="Monthly rental estimate">
-        <div className="inspired-price-head"><span className="eyebrow">Price information</span><span className="inspired-period-tag">MONTHLY ESTIMATE</span></div>
-        <strong className="clarity-detail-total">{money(total(home))}</strong>
-        <span className="inspired-cost-caption">{home.monthlyFees || home.utilitiesEstimate ? 'Rent, building fees + utilities estimate' : 'Monthly rent'}</span>
-        <div className="inspired-cost-date"><CalendarDays size={16} /><span><small>{availabilityCaption}</small><strong>{availabilityDate}</strong></span></div>
-        <details className="inspired-cost-details">
-          <summary>View price breakdown &amp; fees<ChevronDown size={16} aria-hidden="true" /></summary>
-          <div className="cost-breakdown">
-            <div className="cost-line"><span>Monthly rent</span><strong>{money(home.monthlyRent)}</strong></div>
-            {home.monthlyFees > 0 && <div className="cost-line"><span>Building fees</span><strong>{money(home.monthlyFees)}</strong></div>}
-            {home.utilitiesEstimate > 0 && <div className="cost-line"><span>Utilities estimate</span><strong>{money(home.utilitiesEstimate)}</strong></div>}
-            <div className="cost-total"><span>{home.monthlyFees || home.utilitiesEstimate ? 'Estimated monthly total' : 'Monthly rent'}</span><strong>{money(total(home))}</strong></div>
+      <ListingPhotoGallery home={home} photos={photos} onOpenViewer={(index) => { showPhoto(index); setPhotoViewerOpen(true); }} />
+
+      <div className="b-detail-grid">
+        <div className="b-detail-main">
+          <header className="b-detail-head">
+            <span className={`b-status${isTestListing ? ' is-test' : ''}`}>{isTestListing ? <Info size={13} /> : <ShieldCheck size={13} />}{statusLabel}</span>
+            <h1 className="b-detail-title">{home.title}</h1>
+            <p className="b-detail-loc"><MapPin size={15} />{home.area}, {city}<span>·</span>Area context only</p>
+          </header>
+
+          <div className="b-facts" aria-label="Property attributes">
+            <Fact icon={<BedDouble size={20} />} label="Bedrooms" value={home.bedrooms === 0 ? 'Studio' : home.bedrooms} />
+            <Fact icon={<Bath size={20} />} label="Bathrooms" value={home.bathrooms || '—'} />
+            <Fact icon={<Ruler size={20} />} label="Interior" value={home.sqm ? `${home.sqm} m²` : '—'} />
+            {home.floor !== undefined && <Fact icon={<Building2 size={20} />} label="Floor" value={home.floor} />}
+            <Fact icon={<CalendarDays size={20} />} label={availabilityCaption} value={availabilityDate} />
           </div>
-          <div className="inspired-disclosure"><Check size={13} /><span>{home.localDemo ? 'This local demo is visible only in this browser. Confirm price, building fees, utilities and availability with the broker.' : 'Sample price and availability are illustrative. Utility use and provider costs vary; confirm each amount directly.'}</span></div>
-          {home.brokerFee && <div className="broker-fee-context"><strong>Broker fee</strong><p>{home.brokerFee}</p></div>}
-        </details>
-        <button type="button" className="primary-button reserve-button" onClick={() => onTour(home.id)}>Request a property viewing <ArrowRight size={16} /></button>
-        <p className="reserve-inline-disclaimer">{isTestListing ? 'Test listing: opens a private Telegram chat with Muhammad and marks your message as a test request.' : 'Opens a private Telegram chat with Muhammad and a message you can review before sending. He will confirm availability.'}</p>
-      </aside>
-      <section className="inspired-related" aria-labelledby="similar-rentals-title">
-        <div className="inspired-related-top">
-          <div><div className="eyebrow">Compare your options</div><h2 id="similar-rentals-title" className="serif">Similar rental homes</h2><p>Other current rentals to compare by area, features and monthly cost.</p></div>
-          <Link href={`/?area=${encodeURIComponent(home.area)}`} className="subtle-link">More in {home.area} <ArrowRight size={14} /></Link>
+
+          <section className="b-section">
+            <h2 className="b-section-title">About this home</h2>
+            <p className="b-detail-summary">{home.summary}</p>
+          </section>
+
+          {home.videoUrl && <section className="b-section">
+            <h2 className="b-section-title">Video tour</h2>
+            <video className="b-video" src={home.videoUrl} poster={home.videoCover} controls preload="metadata" aria-label={`Video tour of ${home.title}`} />
+          </section>}
+
+          <section className="b-section">
+            <h2 className="b-section-title">Features</h2>
+            <div className="b-amenities">{amenities.map((item) => <span key={item.label}>{item.icon}{item.label}</span>)}</div>
+          </section>
+
+          {home.rules.length > 0 && <section className="b-section">
+            <h2 className="b-section-title">Building &amp; lease notes</h2>
+            <ul className="b-rules">{home.rules.map((rule) => <li key={rule}><Check size={15} />{rule}</li>)}</ul>
+            <p className="b-fineprint">{home.sampleOnly ? 'Sample information only. Confirm current availability, lease terms, services and fees directly before making a commitment.' : home.localDemo ? 'This listing was created in the local demo and is visible only in this browser. Confirm all details directly.' : 'Confirm rental availability, lease terms, services and fees directly before making a commitment.'}</p>
+          </section>}
+
+          <section className="b-section" id="area-overview">
+            <h2 className="b-section-title">About {home.neighborhood === 'Other' ? home.area : home.neighborhood}</h2>
+            <p className="b-detail-summary">{hood.highlights}</p>
+            <dl className="b-metrics">
+              <div><dt>Street feel</dt><dd>{hood.noise.split(';')[0]}</dd></div>
+              <div><dt>Internet</dt><dd>{hood.internetReliability}</dd></div>
+              <div><dt>Power cuts</dt><dd>{hood.powerCuts}</dd></div>
+            </dl>
+            <p className="b-fineprint"><MapPin size={13} />Area-level context only. The exact property address is not shown. These notes are not live local reports or a safety guarantee.</p>
+          </section>
         </div>
-        <div className="inspired-related-grid">{similarHomes.map((item) => <InspiredRelatedCard key={item.id} home={item} saved={saved.includes(item.id)} onSave={onSave} />)}</div>
-        <div className="inspired-sample-note"><span />Sample properties, photos, prices and dates are for illustration; availability is not confirmed.</div>
-      </section>
-      <div className="mobile-reserve-bar">
-        <div><span>Estimated monthly total</span><strong>{money(total(home))}</strong></div>
-        <button type="button" className="primary-button" onClick={() => onTour(home.id)}>Request a viewing <ArrowRight size={15} /></button>
+
+        <aside className="b-price-card" aria-label="Monthly rental estimate">
+          <span className="b-price-label">{hasExtras ? 'Estimated monthly total' : 'Monthly rent'}</span>
+          <strong className="b-price-total">{money(total(home))}</strong>
+          <button type="button" className="b-breakdown-toggle" aria-expanded={breakdownOpen} onClick={() => setBreakdownOpen((open) => !open)}>
+            {breakdownOpen ? 'Hide' : 'View'} price breakdown<ChevronDown size={15} className={breakdownOpen ? 'is-flipped' : ''} />
+          </button>
+          {breakdownOpen && <div className="b-breakdown">
+            <div><span>Monthly rent</span><strong>{money(home.monthlyRent)}</strong></div>
+            {home.monthlyFees > 0 && <div><span>Building fees</span><strong>{money(home.monthlyFees)}</strong></div>}
+            {home.utilitiesEstimate > 0 && <div><span>Utilities estimate</span><strong>{money(home.utilitiesEstimate)}</strong></div>}
+            <div className="b-breakdown-total"><span>{hasExtras ? 'Estimated total' : 'Monthly rent'}</span><strong>{money(total(home))}</strong></div>
+            {home.brokerFee && <div className="b-breakdown-fee"><span>Broker fee</span><strong>{home.brokerFee}</strong></div>}
+            <p>{home.localDemo ? 'This local demo is visible only in this browser. Confirm price, building fees, utilities and availability with the broker.' : 'Utility use and provider costs vary; confirm each amount directly.'}</p>
+          </div>}
+          <div className="b-price-avail"><CalendarDays size={16} /><span><small>{availabilityCaption}</small>{availabilityDate}</span></div>
+          <button type="button" className="b-btn b-btn-primary b-btn-block" onClick={() => onTour(home.id)}>Request a viewing<ArrowRight size={16} /></button>
+          <a className="b-btn b-btn-ghost b-btn-block" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><FaWhatsapp size={16} />Ask on WhatsApp</a>
+          <p className="b-price-foot">{isTestListing ? 'Test listing: opens a private Telegram chat with Muhammad and marks your message as a test request.' : 'Opens a private Telegram chat with Muhammad and a message you can review before sending. He will confirm availability.'}</p>
+          <div className="b-broker"><span className="b-broker-mark">MS</span><span><strong>Muhammad S.</strong><small>Your Beyt broker</small></span></div>
+        </aside>
       </div>
-      {photoViewerOpen && <div className="detail-photo-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPhotoViewerOpen(false); }}>
-        <section className="detail-photo-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-photo-title">
-          <div className="detail-photo-dialog-head"><div><div className="eyebrow">Property photos</div><h2 id="detail-photo-title" className="serif">{home.title}</h2></div><button type="button" autoFocus className="detail-photo-close" aria-label="Close photo viewer" onClick={() => setPhotoViewerOpen(false)}><X size={18} /></button></div>
-          <div className="detail-photo-stage">
-            {photos.length > 1 && <button type="button" className="detail-photo-step is-previous" aria-label="Previous photo" onClick={() => showPhoto(activePhoto - 1)}><ChevronLeft size={22} /></button>}
-            {photos.length > 0 ? <img src={photos[activePhoto]} alt={`Property view ${activePhoto + 1} of ${home.title}`} /> : <div className="inspired-gallery-empty">Photos are not available for this listing.</div>}
-            {photos.length > 1 && <button type="button" className="detail-photo-step is-next" aria-label="Next photo" onClick={() => showPhoto(activePhoto + 1)}><ChevronRight size={22} /></button>}
+
+      {similarHomes.length > 0 && <section className="b-related" aria-labelledby="similar-rentals-title">
+        <div className="b-results-head">
+          <h2 id="similar-rentals-title" className="b-title">Similar homes</h2>
+          <Link href={`/?area=${encodeURIComponent(home.area)}`} className="b-text-button">More in {home.area}<ArrowRight size={14} /></Link>
+        </div>
+        <div className="b-grid">{similarHomes.map((item) => <ListingCard key={item.id} home={item} saved={saved.includes(item.id)} onSave={onSave} />)}</div>
+      </section>}
+      <Footer />
+
+      <div className="b-reserve-bar">
+        <div><strong>{money(total(home))}</strong><span>{hasExtras ? 'per month, est. total' : 'per month'}</span></div>
+        <button type="button" className="b-btn b-btn-primary" onClick={() => onTour(home.id)}>Request a viewing</button>
+      </div>
+
+      {photoViewerOpen && <div className="b-lightbox" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPhotoViewerOpen(false); }}>
+        <section className="b-lightbox-inner" role="dialog" aria-modal="true" aria-labelledby="detail-photo-title">
+          <div className="b-lightbox-head"><h2 id="detail-photo-title">{home.title}</h2><span>{activePhoto + 1} / {photos.length}</span><button type="button" autoFocus className="b-icon-button" aria-label="Close photo viewer" onClick={() => setPhotoViewerOpen(false)}><X size={20} /></button></div>
+          <div className="b-lightbox-stage">
+            {photos.length > 1 && <button type="button" className="b-lightbox-step is-prev" aria-label="Previous photo" onClick={() => showPhoto(activePhoto - 1)}><ChevronLeft size={24} /></button>}
+            {photos.length > 0 && <img src={photos[activePhoto]} alt={`Property view ${activePhoto + 1} of ${home.title}`} />}
+            {photos.length > 1 && <button type="button" className="b-lightbox-step is-next" aria-label="Next photo" onClick={() => showPhoto(activePhoto + 1)}><ChevronRight size={24} /></button>}
           </div>
-          <div className="detail-photo-thumbnails" role="group" aria-label="Choose a photo">
+          <div className="b-lightbox-thumbs" role="group" aria-label="Choose a photo">
             {photos.map((src, index) => <button key={`${src}-${index}`} type="button" aria-label={`Show photo ${index + 1}`} aria-pressed={activePhoto === index} className={activePhoto === index ? 'is-active' : ''} onClick={() => showPhoto(index)}><img src={src} alt="" /></button>)}
-            <span>{activePhoto + 1} of {photos.length} · property photos</span>
           </div>
         </section>
       </div>}
@@ -540,11 +677,14 @@ function ListingPage({ saved, onSave, onTour, homeListings }: { saved: string[];
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Viewing request, saved page, enquiry dialog                          */
+/* ------------------------------------------------------------------ */
+
 function ViewingRequestModal({ listingId, onClose, homeListings }: { listingId: string | null; onClose: () => void; homeListings: Listing[] }) {
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
-  if (!listingId) return null;
-  const home = homeListings.find((item) => item.id === listingId);
+  const home = listingId ? homeListings.find((item) => item.id === listingId) : undefined;
   if (!home) return null;
   const isTestListing = Boolean(home.sampleOnly || home.localDemo);
   const openChat = () => {
@@ -561,147 +701,62 @@ function ViewingRequestModal({ listingId, onClose, homeListings }: { listingId: 
     onClose();
   };
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="modal tour-preview-modal" role="dialog" aria-modal="true" aria-labelledby="viewingTitle">
-        <button aria-label="Close viewing request" className="modal-close" onClick={onClose}><X size={19} /></button>
-        <div className="eyebrow">Private message to Muhammad · @{brokerTelegramUsername}</div>
-        <h2 id="viewingTitle" className="serif">Enquire about this rental</h2>
-        <p>{home.title} · {home.area}. Choose a preferred time, then review and send your message to Muhammad in Telegram.{isTestListing ? ' This is a test listing, and the message will be marked accordingly.' : ' He will confirm rental availability.'}</p>
-        <div className="modal-grid"><label><span className="field-label">Preferred date</span><input aria-label="Preferred date" type="date" min={new Date().toISOString().slice(0, 10)} className="control" value={date} onChange={(event) => setDate(event.target.value)} /></label><label><span className="field-label">Preferred time</span><input aria-label="Preferred time" type="time" className="control" value={time} onChange={(event) => setTime(event.target.value)} /></label></div>
-        <div className="metric"><span>Timezone</span><strong>{timeZone}</strong></div>
-         <div className="tour-local-confirmation"><MessageCircle size={16} />{isTestListing ? 'This test request is not sent until you review and send it. No viewing is arranged unless Muhammad confirms.' : 'The message is not sent automatically. No viewing is arranged until Muhammad confirms with you.'}</div>
-        <div className="modal-actions"><button className="secondary-button" onClick={onClose}>Cancel</button><button disabled={!date || !time} className="primary-button" onClick={openChat}>Open private chat <ArrowRight size={15} /></button></div>
-      </section>
-    </div>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="b-dialog">
+        <DialogHeader className="b-dialog-head">
+          <span className="b-eyebrow"><Send size={12} />Private message to Muhammad · @{brokerTelegramUsername}</span>
+          <DialogTitle className="b-dialog-title">Request a viewing</DialogTitle>
+          <DialogDescription className="b-dialog-desc">Choose a preferred time. You’ll review the message in Telegram before sending.{isTestListing ? ' This is a test listing, and the message will be marked accordingly.' : ' Muhammad will confirm availability.'}</DialogDescription>
+        </DialogHeader>
+        <div className="b-dialog-listing">
+          <img src={coverImage(home)} alt="" />
+          <span><strong>{home.title}</strong><small>{home.area} · {money(total(home))} / mo est.</small></span>
+        </div>
+        <div className="b-dialog-fields">
+          <label><span className="b-select-label">Preferred date</span><input aria-label="Preferred date" type="date" min={new Date().toISOString().slice(0, 10)} className="b-input" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+          <label><span className="b-select-label">Preferred time</span><input aria-label="Preferred time" type="time" className="b-input" value={time} onChange={(event) => setTime(event.target.value)} /></label>
+        </div>
+        <p className="b-fineprint"><MessageCircle size={13} />{isTestListing ? 'This test request is not sent until you review and send it. No viewing is arranged unless Muhammad confirms.' : `Times are in your timezone (${timeZone}). Nothing is sent automatically and no viewing is booked until Muhammad confirms.`}</p>
+        <div className="b-dialog-actions">
+          <button type="button" className="b-btn b-btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="button" disabled={!date || !time} className="b-btn b-btn-primary" onClick={openChat}>Continue in Telegram<ArrowRight size={16} /></button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function SavedPage({ saved, onSave, homeListings }: { saved: string[]; onSave: (id: string) => void; homeListings: Listing[] }) {
   const savedHomes = homeListings.filter((home) => saved.includes(home.id));
-  return <main className="page-wrap">
-    <div className="page-title"><div className="eyebrow">Saved on this device</div><h1 className="serif">Your property shortlist</h1><p>Keep rental listings together while you compare location, features and monthly costs.</p></div>
-    {savedHomes.length ? <div className="listing-grid">{savedHomes.map((home) => <ListingCard key={home.id} home={home} saved onSave={onSave} />)}</div> : <div className="empty-state"><Bookmark size={25} /><h2>Your shortlist starts here</h2><p>Save a rental listing to compare its costs and property details.</p><Link href="/" className="subtle-link">Explore rental properties <ArrowRight size={13} /></Link></div>}
+  return <main className="b-page">
+    <section className="b-hero b-hero-compact">
+      <span className="b-eyebrow"><Heart size={13} />Saved on this device</span>
+      <h1 className="b-display">Your shortlist</h1>
+      <p className="b-lede">Keep homes together while you compare location, features and monthly costs.</p>
+    </section>
+    {savedHomes.length ? <div className="b-grid">{savedHomes.map((home) => <ListingCard key={home.id} home={home} saved onSave={onSave} />)}</div> : <div className="b-empty">
+      <span className="b-empty-icon"><Heart size={22} /></span>
+      <h2 className="b-title">Nothing saved yet</h2>
+      <p>Tap the heart on any home to keep it here for later.</p>
+      <Link href="/" className="b-btn b-btn-primary">Explore rentals<ArrowRight size={16} /></Link>
+    </div>}
     <Footer />
   </main>;
 }
 
-function MobileRenterNav({ location, includeLogin = false }: { location: string; includeLogin?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const navRef = useRef<HTMLDivElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  const items = [
-    { href: '/', label: 'Explore', active: location === '/' || location.startsWith('/listing/') },
-    { href: '/saved', label: 'Saved', active: location === '/saved' },
-    { href: '/about', label: 'Contact', active: location === '/about' || location === '/neighbourhoods' },
-  ];
-  const adminActive = location === '/admin' || location.startsWith('/admin/');
-
-  useEffect(() => {
-    setOpen(false);
-  }, [location]);
-
-  useEffect(() => {
-    if (!open) return;
-    const closeOnOutsideClick = (event: PointerEvent) => {
-      if (!navRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        toggleRef.current?.focus();
-      }
-    };
-    document.addEventListener('pointerdown', closeOnOutsideClick);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsideClick);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [open]);
-
-  const menuLinks = items.map(({ href, label, active }) => (
-    <Link
-      key={href}
-      href={href}
-      className={`renter-nav-menu-link${active ? ' is-active' : ''}`}
-      aria-current={active ? 'page' : undefined}
-      data-testid={`link-mobile-${label.toLowerCase()}`}
-      onClick={() => setOpen(false)}
-    >
-      {label}
-    </Link>
-  ));
-
-  return <div className="renter-nav" ref={navRef} data-testid="nav-mobile-renter">
-    <nav className="renter-nav-links" aria-label="Primary navigation">
-      {items.map(({ href, label, active }) => (
-        <Link key={href} href={href} className={`renter-nav-link${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}>
-          {label}
-        </Link>
-      ))}
-    </nav>
-    <button
-      ref={toggleRef}
-      type="button"
-      className="renter-nav-toggle"
-      aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
-      aria-expanded={open}
-      aria-controls="mobile-renter-menu"
-      data-testid="button-mobile-menu"
-      onClick={() => setOpen((current) => !current)}
-    >
-      {open ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
-    </button>
-    <div id="mobile-renter-menu" className={`renter-nav-menu${open ? ' is-open' : ''}`}>
-      <nav className="renter-nav-menu-links" aria-label="Mobile navigation">
-        {menuLinks}
-      </nav>
-      {includeLogin && <>
-        <div className="renter-nav-menu-divider" />
-        <Link
-          href="/admin"
-          className={`renter-nav-menu-link${adminActive ? ' is-active' : ''}`}
-          aria-current={adminActive ? 'page' : undefined}
-          data-testid="link-mobile-login"
-          onClick={() => setOpen(false)}
-        >
-          Login
-        </Link>
-      </>}
-    </div>
-  </div>;
-}
-
-function FloatingTelegramButton({ location, homeListings }: { location: string; homeListings: Listing[] }) {
-  const [open, setOpen] = useState(false);
+function EnquiryDialog({ open, onOpenChange, location, homeListings }: { open: boolean; onOpenChange: (open: boolean) => void; location: string; homeListings: Listing[] }) {
   const listingId = location.match(/^\/listing\/([^/]+)/)?.[1];
   const listing = listingId ? homeListings.find((home) => home.id === listingId) : undefined;
   const propertyContext = listing
-    ? {
-        title: listing.title,
-        area: listing.area,
-        isSample: Boolean(listing.sampleOnly || listing.localDemo),
-      }
+    ? { title: listing.title, area: listing.area, isSample: Boolean(listing.sampleOnly || listing.localDemo) }
     : undefined;
-
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          className="telegram-fab"
-          aria-label="Start a Telegram enquiry with Muhammad"
-          data-testid="button-telegram-float"
-        >
-          <Send size={18} aria-hidden="true" />
-          <span>Enquire</span>
-        </button>
-      </DialogTrigger>
-      <DialogContent className="telegram-contact-dialog">
-        <DialogHeader className="telegram-contact-dialog-header">
-          <DialogTitle className="telegram-contact-dialog-title">Send an enquiry</DialogTitle>
-          <DialogDescription className="telegram-contact-dialog-description">
-            Tell Muhammad what you’re looking for. Review your draft before sending it in Telegram.
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="b-dialog b-dialog-wide telegram-contact-dialog">
+        <DialogHeader className="b-dialog-head">
+          <DialogTitle className="b-dialog-title">Send an enquiry</DialogTitle>
+          <DialogDescription className="b-dialog-desc">
+            Tell Muhammad what you’re looking for. You’ll review the draft before sending it in Telegram.
           </DialogDescription>
         </DialogHeader>
         <div className="beyt-about-page telegram-contact-content">
@@ -718,28 +773,13 @@ function FloatingTelegramButton({ location, homeListings }: { location: string; 
             propertyContext={propertyContext}
             onContact={(message) => {
               openBrokerChat(message);
-              setOpen(false);
+              onOpenChange(false);
             }}
           />
         </div>
+        <a className="b-dialog-alt" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><FaWhatsapp size={16} />Prefer WhatsApp? Message Beyt there</a>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function FloatingWhatsAppButton() {
-  return (
-    <a
-      className="whatsapp-fab"
-      href="https://wa.me/201101563637"
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Enquire with Beyt on WhatsApp"
-      data-testid="button-whatsapp-float"
-    >
-      <FaWhatsapp size={19} aria-hidden="true" />
-      <span>Enquire</span>
-    </a>
   );
 }
 
@@ -915,13 +955,16 @@ function AdminWorkspace() {
   return <AdminPanel listings={records} onSave={saveRecord} onDelete={deleteRecord} onLogout={signOut} />;
 }
 
+
 function App() {
   const [saved, setSaved] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('veh-saved') || '[]') as string[]; } catch { return []; } });
   const [location, setLocation] = useLocation();
   const [isTelegramMiniApp, setIsTelegramMiniApp] = useState(() => Boolean(window.Telegram?.WebApp?.initData));
   const [homeListings, setHomeListings] = useState<Listing[]>([]);
+  const [listingsLoaded, setListingsLoaded] = useState(false);
   const [listingError, setListingError] = useState('');
   const [tourListing, setTourListing] = useState<string | null>(null);
+  const [enquiryOpen, setEnquiryOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -941,6 +984,8 @@ function App() {
         }
       } catch {
         if (!cancelled) setListingError('Please refresh the page to try again.');
+      } finally {
+        if (!cancelled) setListingsLoaded(true);
       }
     };
     void loadListings();
@@ -953,8 +998,8 @@ function App() {
     webApp.ready();
     webApp.expand();
     if (webApp.isVersionAtLeast?.('6.1')) {
-      webApp.setHeaderColor?.('#f7f5ee');
-      webApp.setBackgroundColor?.('#f7f5ee');
+      webApp.setHeaderColor?.('#f7f4ee');
+      webApp.setBackgroundColor?.('#f7f4ee');
     }
     setIsTelegramMiniApp(true);
   }, []);
@@ -983,32 +1028,22 @@ function App() {
     localStorage.setItem('veh-saved', JSON.stringify(next));
     return next;
   });
-  const isMobileNavRoute = location !== '/admin' && !location.startsWith('/listing/');
-  return <div className={`app-shell${isTelegramMiniApp ? ' telegram-miniapp-shell' : ''}`}>
-    {isTelegramMiniApp
-      ? <header className="site-header telegram-site-header">
-          <div className="header-inner telegram-miniapp-brand">
-            <Link href="/" className="brand">Beyt</Link>
-            {isMobileNavRoute && <MobileRenterNav location={location} />}
-            <span>Cairo rentals</span>
-          </div>
-        </header>
-      : location === '/admin' ? null : <Header showRenterNav={isMobileNavRoute} />}
+  const isAdminRoute = location === '/admin' || location.startsWith('/admin/');
+  const isListingRoute = location.startsWith('/listing/');
+  const savedCount = homeListings.filter((home) => saved.includes(home.id)).length;
+  return <div className={`app-shell b-shell${isTelegramMiniApp ? ' telegram-miniapp-shell' : ''}${isListingRoute ? ' is-listing' : ''}`}>
+    {!isAdminRoute && <Header location={location} savedCount={savedCount} isTelegramMiniApp={isTelegramMiniApp} onEnquire={() => setEnquiryOpen(true)} />}
     <Switch>
-      <Route path="/" component={() => <HomePage saved={saved} onSave={toggleSaved} homeListings={homeListings} isTelegramMiniApp={isTelegramMiniApp} listingError={listingError} />} />
-      <Route path="/listing/:id" component={() => <ListingPage saved={saved} onSave={toggleSaved} onTour={setTourListing} homeListings={homeListings} />} />
+      <Route path="/" component={() => <HomePage saved={saved} onSave={toggleSaved} homeListings={homeListings} listingError={listingError} />} />
+      <Route path="/listing/:id" component={() => <ListingPage saved={saved} onSave={toggleSaved} onTour={setTourListing} homeListings={homeListings} loaded={listingsLoaded} />} />
       <Route path="/saved" component={() => <SavedPage saved={saved} onSave={toggleSaved} homeListings={homeListings} />} />
       <Route path="/about" component={() => <AboutPage onContact={openBrokerChat} />} />
       <Route path="/neighbourhoods" component={() => <AboutPage onContact={openBrokerChat} />} />
-      <Route path="/admin" component={() => isTelegramMiniApp ? <main className="page-wrap"><div className="empty-state"><h1>Property workspace</h1><p>Property management is not available inside the renter Mini App.</p></div></main> : <AdminWorkspace />} />
-      <Route><main className="page-wrap"><div className="page-title"><div className="eyebrow">Page not found</div><h1 className="serif">Let’s find the way back.</h1><Link href="/" className="subtle-link">Return to explore <ArrowRight size={13} /></Link></div></main></Route>
+      <Route path="/admin" component={() => isTelegramMiniApp ? <main className="b-page"><div className="b-empty b-empty-page"><h1 className="b-title">Property workspace</h1><p>Property management is not available inside the renter Mini App.</p></div></main> : <AdminWorkspace />} />
+      <Route><main className="b-page"><div className="b-empty b-empty-page"><span className="b-eyebrow">Page not found</span><h1 className="b-title">Let’s find the way back.</h1><Link href="/" className="b-btn b-btn-primary">Return to explore<ArrowRight size={16} /></Link></div></main></Route>
     </Switch>
-    {location !== '/admin' && !location.startsWith('/admin/') && (
-      <>
-        <FloatingTelegramButton location={location} homeListings={homeListings} />
-        <FloatingWhatsAppButton />
-      </>
-    )}
+    {!isAdminRoute && !isListingRoute && <TabBar location={location} savedCount={savedCount} />}
+    {!isAdminRoute && <EnquiryDialog open={enquiryOpen} onOpenChange={setEnquiryOpen} location={location} homeListings={homeListings} />}
     {tourListing && <ViewingRequestModal key={tourListing} listingId={tourListing} onClose={() => setTourListing(null)} homeListings={homeListings} />}
   </div>;
 }
