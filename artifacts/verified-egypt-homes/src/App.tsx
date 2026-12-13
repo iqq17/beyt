@@ -342,13 +342,16 @@ function HomePage({ saved, onSave, homeListings, listingError }: { saved: string
         <form className="b-search-row" role="search" onSubmit={handleSearch}>
           <label className="b-search-input">
             <Search size={18} aria-hidden="true" />
-            <input aria-label="City, area or compound" placeholder={intent === 'rent' ? 'Search an area, compound or feature' : 'Where would you like to buy?'} value={search} onChange={(event) => setSearch(event.target.value)} />
+            <input aria-label="City, area or compound" placeholder={intent === 'rent' ? 'Area, compound or feature' : 'Where would you like to buy?'} value={search} onChange={(event) => setSearch(event.target.value)} />
             {search && <button type="button" className="b-input-clear" aria-label="Clear search" onClick={() => setSearch('')}><X size={14} /></button>}
           </label>
-          <button className="b-search-submit" type="submit">{intent === 'rent' ? 'Search' : 'Ask about buying'}<ArrowRight size={16} /></button>
+          {intent === 'rent' && <button type="button" className={`b-filter-toggle${filtersOpen || (activeFilterCount - Number(Boolean(area))) > 0 ? ' is-active' : ''}`} aria-label="Filters" aria-expanded={filtersOpen} aria-controls="home-search-filters" data-testid="button-toggle-mobile-filters" onClick={() => setFiltersOpen((open) => !open)}>
+            <SlidersHorizontal size={18} />{activeFilterCount - Number(Boolean(area)) > 0 && <span className="b-count-dot">{activeFilterCount - Number(Boolean(area))}</span>}
+          </button>}
+          <button className={`b-search-submit${intent === 'rent' ? ' is-rent' : ''}`} type="submit">{intent === 'rent' ? 'Search' : 'Ask about buying'}<ArrowRight size={16} /></button>
         </form>
         {intent === 'rent' && <>
-          <div className="b-filter-row" id="home-search-filters">
+          <div className={`b-filter-row${filtersOpen ? ' is-open' : ''}`} id="home-search-filters">
             <SelectPill label="Bedrooms" ariaLabel="Minimum bedrooms" value={bedrooms} onChange={setBedrooms}>
               <option value="">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option>
             </SelectPill>
