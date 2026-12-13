@@ -5,42 +5,21 @@ import { db, rentalListingsTable, usersTable } from "@workspace/db";
 import { parseTelegramListingCaption } from "./telegram-caption";
 import { getAuthorizedTelegramUserIds, isAuthorizedTelegramUser } from "./telegram-auth";
 import { ObjectStorageService } from "./objectStorage";
+import {
+  channelMatches,
+  listingGroupKey,
+  mediaItemsFor,
+  resolveTelegramSource,
+  shouldApplyCaption,
+  type SourceMessage,
+  type TelegramFile,
+  type TelegramMessage,
+} from "./telegram-forward";
 
 const CHANNEL_USERNAME = "MHCoApartmentsEgypt";
 const MAX_CLOUD_BOT_DOWNLOAD = 20 * 1024 * 1024;
 const storage = new ObjectStorageService();
 const importLocks = new Map<string, Promise<void>>();
-
-type TelegramChat = {
-  id: number;
-  type?: string;
-  username?: string;
-  title?: string;
-};
-
-type TelegramFile = {
-  file_id: string;
-  file_unique_id?: string;
-  file_size?: number;
-  mime_type?: string;
-  thumbnail?: TelegramFile;
-  thumb?: TelegramFile;
-};
-
-type TelegramMessage = {
-  message_id: number;
-  chat: TelegramChat;
-  date?: number;
-  text?: string;
-  caption?: string;
-  media_group_id?: string;
-  from?: { id?: number };
-  forward_origin?: { type?: string; chat?: TelegramChat; message_id?: number };
-  forward_from_chat?: TelegramChat;
-  forward_from_message_id?: number;
-  photo?: TelegramFile[];
-  video?: TelegramFile;
-};
 
 export type TelegramUpdate = {
   update_id: number;
@@ -49,12 +28,6 @@ export type TelegramUpdate = {
 };
 
 type TelegramApiEnvelope<T> = { ok?: boolean; result?: T };
-type SourceMessage = {
-  chat: TelegramChat;
-  messageId: number;
-  sourceUrl?: string;
-};
-
 export class TelegramMediaTooLargeError extends Error {
   constructor() {
     super("Telegram's cloud Bot API cannot download media over 20 MB.");
@@ -123,36 +96,6 @@ async function sendTelegramMessage(chatId: number, text: string): Promise<void> 
   } catch {
     // A failed reply must not discard an already imported listing.
   }
-}
-
-function getSourceMessage(message: TelegramMessage, isChannelPost: boolean): SourceMessage | null {
-  if (isChannelPost) {
-    return {
-      chat: message.chat,
-      messageId: message.message_id,
-      sourceUrl: `https://t.me/${CHANNEL_USERNAME}/${message.message_id}`,
-    };
-  }
-  const origin = message.forward_origin;
-  if (origin?.type === "channel" && origin.chat && Number.isInteger(origin.message_id)) {
-    return {
-      chat: origin.chat,
-      messageId: origin.message_id as number,
-      sourceUrl: `https://t.me/${CHANNEL_USERNAME}/${origin.message_id}`,
-    };
-  }
-  if (message.forward_from_chat && Number.isInteger(message.forward_from_message_id)) {
-    return {
-      chat: message.forward_from_chat,
-      messageId: message.forward_from_message_id as number,
-      sourceUrl: `https://t.me/${CHANNEL_USERNAME}/${message.forward_from_message_id}`,
-    };
-  }
-  return null;
-}
-
-function channelMatches(chat: TelegramChat): boolean {
-  return chat.username?.toLowerCase() === CHANNEL_USERNAME.toLowerCase();
 }
 
 function makeListingId(key: string): string {
@@ -236,12 +179,10 @@ async function getBrokerOwnerId(): Promise<string> {
 async function importMessage(message: TelegramMessage, source: SourceMessage, ownerId: string): Promise<{
   listingId: string;
   duplicate: boolean;
+  created: boolean;
   mediaWarning?: string;
 }> {
-  const groupKey = message.media_group_id
-    ? `group:${source.chat.id}:${message.media_group_id}`
-    : `message:${source.chat.id}:${source.messageId}`;
-  const listingId = makeListingId(groupKey);
+  const listingId = makeListingId(listingGroupKey(message, source));
   const sourceUrl = source.sourceUrl;
 
   return withImportLock(listingId, async () => {
@@ -253,7 +194,7 @@ async function importMessage(message: TelegramMessage, source: SourceMessage, ow
       ? current.telegramSourceMessageIds.filter((id): id is number => typeof id === "number")
       : [];
     if (seenMessageIds.includes(source.messageId)) {
-      return { listingId, duplicate: true };
+      return { listingId, duplicate: true, created: false };
     }
 
     const seenMediaIds = Array.isArray(current?.telegramMediaUniqueIds)
@@ -263,12 +204,7 @@ async function importMessage(message: TelegramMessage, source: SourceMessage, ow
     let videoId: string | undefined;
     let videoCover: string | undefined;
     let mediaWarning: string | undefined;
-    const files: { file: TelegramFile; kind: "image" | "video" }[] = [];
-    const photo = message.photo?.length
-      ? [...message.photo].sort((left, right) => (right.file_size ?? 0) - (left.file_size ?? 0))[0]
-      : undefined;
-    if (photo) files.push({ file: photo, kind: "image" });
-    if (message.video) files.push({ file: message.video, kind: "video" });
+    const files = mediaItemsFor(message);
 
     const newMediaIds: string[] = [];
     for (const item of files) {
@@ -300,25 +236,36 @@ async function importMessage(message: TelegramMessage, source: SourceMessage, ow
         else videoId = objectPath;
         if (item.file.file_unique_id) newMediaIds.push(item.file.file_unique_id);
       } catch (error) {
-        if (error instanceof TelegramMediaTooLargeError || error instanceof UnsupportedTelegramMediaError) {
-          mediaWarning = item.kind === "video" && error instanceof TelegramMediaTooLargeError
-            ? videoCover
-              ? "The video is over Telegram's 20 MB download limit. Its preview image and listing details were saved; upload the full clip from the dashboard (up to 50 MB)."
-              : "The video is over Telegram's 20 MB download limit. The listing details were saved; upload the full clip from the dashboard (up to 50 MB)."
-            : error instanceof TelegramMediaTooLargeError || error instanceof UnsupportedTelegramMediaError
-              ? error.message
-              : item.kind === "video"
-                ? "The video could not be saved. The listing details were preserved; add the clip from the dashboard."
-                : "A photo could not be saved. The listing details were preserved; add the photo from the dashboard.";
-          continue;
-        }
+        // Media problems never block the draft: keep the listing details and
+        // tell the sender what to add from the dashboard.
+        mediaWarning = item.kind === "video" && error instanceof TelegramMediaTooLargeError
+          ? videoCover
+            ? "The video is over Telegram's 20 MB download limit. Its preview image and listing details were saved; upload the full clip from the dashboard (up to 50 MB)."
+            : "The video is over Telegram's 20 MB download limit. The listing details were saved; upload the full clip from the dashboard (up to 50 MB)."
+          : error instanceof TelegramMediaTooLargeError || error instanceof UnsupportedTelegramMediaError
+            ? error.message
+            : item.kind === "video"
+              ? "The video could not be saved. The listing details were preserved; add the clip from the dashboard."
+              : "A photo could not be saved. The listing details were preserved; add the photo from the dashboard.";
       }
     }
 
     const text = message.caption ?? message.text ?? "";
-    const parsedListing = current
-      ? current
-      : parseTelegramListingCaption(text, listingId, sourceUrl);
+    // Album captions can arrive on any message of the group, so parse the
+    // caption whenever the draft has not had one applied yet.
+    const applyCaption = shouldApplyCaption(current, text);
+    const parsedListing: Record<string, unknown> = applyCaption
+      ? {
+          ...parseTelegramListingCaption(text, listingId, sourceUrl),
+          ...(current ? {
+            images: current.images,
+            videoId: current.videoId,
+            videoCover: current.videoCover,
+            sourceUrl: current.sourceUrl,
+          } : {}),
+          telegramCaptionImported: true,
+        }
+      : current ?? parseTelegramListingCaption(text, listingId, sourceUrl);
     const currentImages = Array.isArray(parsedListing.images)
       ? parsedListing.images.filter((path): path is string => typeof path === "string")
       : [];
@@ -344,7 +291,7 @@ async function importMessage(message: TelegramMessage, source: SourceMessage, ow
       });
     }
 
-    return { listingId, duplicate: false, mediaWarning };
+    return { listingId, duplicate: false, created: !existing, mediaWarning };
   });
 }
 
@@ -380,9 +327,11 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
     return;
   }
 
-  let source = getSourceMessage(message, Boolean(update.channel_post));
+  const resolved = resolveTelegramSource(message, Boolean(update.channel_post));
+  const source = resolved.source;
   if (update.channel_post) {
-    if (!source || !channelMatches(source.chat)) return;
+    // Only the configured listings channel imports automatically.
+    if (!channelMatches(source.chat, CHANNEL_USERNAME)) return;
   } else if (message.chat.type === "private") {
     if (!isAuthorizedTelegramUser(message.from?.id, authorizedUserIds)) {
       const senderId = message.from?.id;
@@ -394,24 +343,40 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
       );
       return;
     }
-    if (!source) {
-      source = { chat: message.chat, messageId: message.message_id };
-    } else if (!channelMatches(source.chat)) {
-      await sendTelegramMessage(message.chat.id, `Please send a new listing message or forward a post from @${CHANNEL_USERNAME}.`);
-      return;
-    }
+    // Authorised operators may send a new listing, or forward a post from any
+    // channel (including @MHCoApartmentsEgypt). Every import stays a draft.
   } else {
     return;
   }
 
-  const ownerId = await getBrokerOwnerId();
-  const result = await importMessage(message, source, ownerId);
-  if (!update.channel_post && message.chat.type === "private") {
-    const response = result.duplicate
-      ? "That Telegram post is already in the dashboard."
-      : result.mediaWarning
-        ? `Draft saved. ${result.mediaWarning} Open the dashboard to review the text and add smaller media if needed.`
-        : "Draft saved. Open the Beyt dashboard to review and edit it before publishing.";
-    await sendTelegramMessage(message.chat.id, response);
+  if (update.channel_post) {
+    const ownerId = await getBrokerOwnerId();
+    await importMessage(message, source, ownerId);
+    return;
   }
+
+  // Private imports reply to the sender instead of failing the webhook, so a
+  // configuration problem does not make Telegram retry the update forever.
+  let result: Awaited<ReturnType<typeof importMessage>>;
+  try {
+    const ownerId = await getBrokerOwnerId();
+    result = await importMessage(message, source, ownerId);
+  } catch (error) {
+    const reason = error instanceof Error && /broker|sign in/i.test(error.message)
+      ? error.message
+      : "Something went wrong while saving it.";
+    await sendTelegramMessage(message.chat.id, `That listing could not be saved. ${reason} Please try again in a moment.`);
+    return;
+  }
+
+  // For albums, reply once (on the message that created the draft or carried
+  // the caption) rather than once per photo.
+  const isAlbumFollowUp = Boolean(message.media_group_id) && !result.created && !(message.caption ?? "").trim();
+  if (isAlbumFollowUp) return;
+  const response = result.duplicate
+    ? "That Telegram post is already in the dashboard."
+    : result.mediaWarning
+      ? `Draft saved. ${result.mediaWarning} Open the dashboard to review the text and add smaller media if needed.`
+      : "Draft saved. Open the Beyt dashboard to review and edit it before publishing.";
+  await sendTelegramMessage(message.chat.id, response);
 }

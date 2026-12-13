@@ -23,5 +23,6 @@ export interface TelegramMessage {
   forward_from_message_id?: number;
   photo?: TelegramFile[];
   video?: TelegramFile;
+  document?: TelegramFile;
   [key: string]: unknown;
  }
