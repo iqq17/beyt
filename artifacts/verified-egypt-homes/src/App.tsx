@@ -910,15 +910,15 @@ function AdminWorkspace() {
   };
 
   if (state === 'loading') {
-    return <main className="admin-workspace"><div className="admin-content"><div className="admin-empty-state"><div className="admin-kicker">BEYT · LISTINGS WORKSPACE</div><h2>Loading your dashboard…</h2></div></div></main>;
+    return <main className="admin-workspace"><div className="admin-content"><div className="admin-empty-state"><div className="admin-kicker">Listings workspace</div><h2>Loading your dashboard…</h2></div></div></main>;
   }
   if (state !== 'ready') {
     const signedOut = state === 'signed-out';
     return <main className="admin-workspace">
-      <div className="admin-topline"><div className="admin-brand-mark">B</div><div><span className="admin-brand-name">Beyt</span><span className="admin-brand-divider">/</span><span className="admin-area-label">Listings workspace</span></div></div>
-      <div className="admin-content"><section className="admin-empty-state">
-        <div className="admin-kicker">{signedOut ? 'ADMIN SIGN-IN' : 'DASHBOARD ACCESS'}</div>
-        <h2>{signedOut ? 'Sign in to manage listings.' : state === 'forbidden' ? 'Dashboard access needed.' : 'Dashboard unavailable.'}</h2>
+      <div className="admin-topline"><div className="admin-topline-inner"><div className="admin-brand"><span className="admin-brand-name">Beyt<i /></span><span className="admin-area-label">Admin</span></div></div></div>
+      <div className="admin-content admin-auth"><section className="admin-empty-state admin-auth-card">
+        <div className="admin-kicker">{signedOut ? 'Admin sign-in' : 'Dashboard access'}</div>
+        <h2>{signedOut ? 'Welcome back.' : state === 'forbidden' ? 'Dashboard access needed.' : 'Dashboard unavailable.'}</h2>
         {signedOut ? <>
           <p className="admin-login-account">Admin account: <strong>admin@beyt.com</strong></p>
           <form className="admin-login-form" onSubmit={signIn}>

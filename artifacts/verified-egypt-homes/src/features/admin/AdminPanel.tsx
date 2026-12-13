@@ -3,7 +3,7 @@ import type { ChangeEvent, ReactElement } from 'react';
 import {
   ArrowLeft, ArrowRight, BedDouble, Check, CheckCircle2, ChevronRight, CircleHelp,
   Building2, Clock3, DoorOpen, Eye, ImagePlus, MapPin, Pause, Pencil,
-  Play, Plus, Save, ShieldCheck, Snowflake, Trash2, Video, Wifi, X,
+  Play, Plus, Save, Search, ShieldCheck, Snowflake, Trash2, Video, Wifi, X, ExternalLink, Send, ChevronDown,
 } from 'lucide-react';
 import './admin.css';
 import { mediaUrl } from '../../lib/media-url';
@@ -138,12 +138,18 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
   const [deleteError, setDeleteError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<ManagedListingRecord | null>(null);
   const [filter, setFilter] = useState<'all' | 'draft' | 'published' | 'paused'>('all');
+  const [query, setQuery] = useState('');
   const [telegramBusy, setTelegramBusy] = useState(false);
   const [telegramError, setTelegramError] = useState('');
   const [telegramBotUsername, setTelegramBotUsername] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
-  const visibleListings = useMemo(() => filter === 'all' ? listings : listings.filter((item) => item.status === filter), [filter, listings]);
+  const visibleListings = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return listings.filter((item) => (filter === 'all' || item.status === filter)
+      && (!needle || `${item.listing.title} ${item.listing.area} ${item.listing.neighborhood}`.toLowerCase().includes(needle)));
+  }, [filter, listings, query]);
+  const statusCount = (status: ManagedListingRecord['status']) => listings.filter((item) => item.status === status).length;
   const isExisting = Boolean(form.id && listings.some((item) => item.listing.id === form.id));
   const progress = ((step + 1) / steps.length) * 100;
 
@@ -295,7 +301,7 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
 
   return (
     <main className="admin-workspace">
-      <div className="admin-topline"><div className="admin-brand-mark">B</div><div><span className="admin-brand-name">Beyt</span><span className="admin-brand-divider">/</span><span className="admin-area-label">Listings workspace</span></div><span className="admin-prototype-tag"><span /> Private admin</span><button className="admin-secondary-button admin-logout-button" type="button" onClick={onLogout}>Sign out</button></div>
+      <div className="admin-topline"><div className="admin-topline-inner"><div className="admin-brand"><span className="admin-brand-name">Beyt<i /></span><span className="admin-area-label">Admin</span></div><nav className="admin-top-actions"><a className="admin-view-site" href={import.meta.env.BASE_URL || '/'} target="_blank" rel="noreferrer"><ExternalLink size={14} /><span>View site</span></a><button className="admin-secondary-button admin-logout-button" type="button" onClick={onLogout}>Sign out</button></nav></div></div>
       <div className="admin-content">
         {editing ? (
           <section className="admin-editor" aria-label="Listing editor">
@@ -309,7 +315,7 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
             </div>
             <div className="admin-editor-layout">
               <aside className="admin-step-rail" aria-label="Listing steps">
-                <div className="admin-progress-meta"><span>LISTING DETAILS</span><strong>{step + 1}<i> / 3</i></strong></div>
+                <div className="admin-progress-meta"><span>Progress</span><strong>{step + 1}<i> / 3</i></strong></div>
                 <div className="admin-progress-track"><span style={{ width: `${progress}%` }} /></div>
                 <nav>{steps.map((item, index) => {
                   const StepIcon = item.icon;
@@ -328,7 +334,7 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
               </aside>
               <div className="admin-form-column">
                 <div className="admin-form-card">
-                  <div className="admin-step-heading"><div><span className="admin-kicker">STEP {String(step + 1).padStart(2, '0')} · {steps[step].name.toUpperCase()}</span><h2>{['Start with the photos or video.', 'Add the key details.', 'Your listing is ready to publish.'][step]}</h2><p>{['Choose a video or up to 12 photos. You can add both.', 'Area, monthly price and bedrooms are the only required details.', 'Check the preview, then publish. Everything else can be left blank.'][step]}</p></div><span className="admin-step-count">{step + 1} of 3</span></div>
+                  <div className="admin-step-heading"><div><span className="admin-kicker">Step {step + 1} · {steps[step].name}</span><h2>{['Start with the photos or video.', 'Add the key details.', 'Your listing is ready to publish.'][step]}</h2><p>{['Choose a video or up to 12 photos. You can add both.', 'Area, monthly price and bedrooms are the only required details.', 'Check the preview, then publish. Everything else can be left blank.'][step]}</p></div><span className="admin-step-count">{step + 1} of 3</span></div>
                   {formError && <div className="admin-inline-error" role="alert"><CircleHelp size={16} />{formError}</div>}
 
                   {step === 0 && <div className="admin-photo-section">
@@ -400,17 +406,21 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
         ) : (
           <section className="admin-overview">
             <div className="admin-overview-head">
-              <div><div className="admin-kicker">CAIRO · RENTAL PROPERTIES</div><h1>Property listings, clearly presented.</h1><p>A workspace for rental properties and investor-focused listings you have reviewed.</p></div>
+              <div><div className="admin-kicker">Listings workspace</div><h1>Your properties</h1><p>Add, review and publish the homes renters see on Beyt.</p></div>
               <button className="admin-primary-button admin-create-button" aria-label="Add a property listing" onClick={startNew}><Plus size={17} /><span>Add a property</span></button>
             </div>
             <section className="admin-telegram-import" aria-label="Import Telegram listings">
+              <span className="admin-telegram-icon"><Send size={18} /></span>
               <div className="admin-telegram-copy">
-                <div className="admin-kicker">TELEGRAM IMPORT</div>
-                <h2>{telegramBotUsername ? `Connected as @${telegramBotUsername}` : 'Bring channel posts into drafts'}</h2>
-                <p>{telegramBotUsername
-                  ? `Send /start to the bot to get your Telegram ID. Save it as TELEGRAM_ADMIN_USER_ID in Replit Secrets, then send one captioned photo, video or photo album for each listing. To import channel posts automatically, add the bot as an admin of @MHCoApartmentsEgypt.`
-                  : 'Create a bot with @BotFather and save its token as TELEGRAM_BOT_TOKEN in Replit Secrets. Connect it here, send /start to get your Telegram ID, then save that as TELEGRAM_ADMIN_USER_ID. You can send new listing messages directly or forward older posts from @MHCoApartmentsEgypt.'}</p>
-                <small>Send one captioned photo, video or photo album per listing; separate messages become separate drafts. Listing details still import if a video exceeds Telegram’s 20 MB limit, and its preview image is saved when available. To add the full clip, open the Telegram source and upload it here (up to 50 MB). Drafts stay unpublished until you review and publish them.</small>
+                <h2>{telegramBotUsername ? `Telegram connected as @${telegramBotUsername}` : 'Import listings from Telegram'}</h2>
+                <p>{telegramBotUsername ? 'Send one captioned photo, video or album per listing to the bot. Each one arrives here as a draft.' : 'Connect your bot and every listing post becomes a draft you can review and publish.'}</p>
+                <details className="admin-telegram-help">
+                  <summary>Setup steps<ChevronDown size={14} /></summary>
+                  <p>{telegramBotUsername
+                    ? `Send /start to the bot to get your Telegram ID. Save it as TELEGRAM_ADMIN_USER_ID in Replit Secrets, then send one captioned photo, video or photo album for each listing. To import channel posts automatically, add the bot as an admin of @MHCoApartmentsEgypt.`
+                    : 'Create a bot with @BotFather and save its token as TELEGRAM_BOT_TOKEN in Replit Secrets. Connect it here, send /start to get your Telegram ID, then save that as TELEGRAM_ADMIN_USER_ID. You can send new listing messages directly or forward older posts from @MHCoApartmentsEgypt.'}</p>
+                  <small>Send one captioned photo, video or photo album per listing; separate messages become separate drafts. Listing details still import if a video exceeds Telegram’s 20 MB limit, and its preview image is saved when available. To add the full clip, open the Telegram source and upload it here (up to 50 MB). Drafts stay unpublished until you review and publish them.</small>
+                </details>
               </div>
               <div className="admin-telegram-actions">
                 <button className="admin-secondary-button" onClick={() => { void setupTelegram(); }} disabled={telegramBusy}>
@@ -421,21 +431,23 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
               </div>
             </section>
             {overviewError && <div className="admin-inline-error" role="alert">{overviewError}</div>}
-            <div className="admin-overview-stats">
-              <div><span>All properties</span><strong>{listings.length}</strong><small>in your workspace</small></div>
-              <div><span>Drafts</span><strong>{listings.filter((item) => item.status === 'draft').length}</strong><small>ready to continue</small></div>
-              <div><span>Published</span><strong>{listings.filter((item) => item.status === 'published').length}</strong><small>on the website</small></div>
+            <div className="admin-overview-stats" role="tablist" aria-label="Filter listings by status">
+              {([['all', 'All properties', listings.length], ['published', 'Live on site', statusCount('published')], ['draft', 'Drafts', statusCount('draft')], ['paused', 'Paused', statusCount('paused')]] as const).map(([value, label, count]) => (
+                <button key={value} type="button" role="tab" aria-selected={filter === value} className={filter === value ? 'active' : ''} onClick={() => setFilter(value)}>
+                  <span>{label}</span><strong>{count}</strong>
+                </button>
+              ))}
             </div>
-             <div className="admin-listing-toolbar"><div><h2>Your properties</h2><span>{visibleListings.length} {visibleListings.length === 1 ? 'property' : 'properties'}</span></div><label className="admin-filter-label"><span className="sr-only">Filter listings by status</span><select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}><option value="all">All statuses</option><option value="draft">Drafts</option><option value="published">Published</option><option value="paused">Paused</option></select></label></div>
+            <div className="admin-listing-toolbar"><div><h2>{filter === 'all' ? 'All properties' : filter === 'published' ? 'Live on site' : filter === 'draft' ? 'Drafts' : 'Paused'}</h2><span>{visibleListings.length} {visibleListings.length === 1 ? 'property' : 'properties'}</span></div><label className="admin-search"><Search size={15} /><span className="sr-only">Search properties</span><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by title or area" /></label></div>
             {visibleListings.length ? <div className="admin-listing-table">
                <div className="admin-table-head"><span>PROPERTY</span><span>MONTHLY TOTAL</span><span>STATUS</span><span>UPDATED</span><span className="admin-actions-heading">ACTIONS</span></div>
               {visibleListings.map((record) => {
                 const home = record.listing;
                 return <article className="admin-listing-row" key={home.id} data-testid={`card-listing-${home.id}`}>
                   <div className="admin-listing-home">{home.images[0] || home.videoCover ? <img src={mediaUrl(home.images[0] || home.videoCover)} alt="" /> : <div className="admin-thumb-placeholder"><ImagePlus size={17} /></div>}<div><strong>{home.title || 'Untitled property'}</strong><span>{home.area || home.neighborhood || 'Egypt'}{home.sqm ? ` · ${home.sqm} m²` : ''}</span>{home.sourceUrl && <a href={home.sourceUrl} target="_blank" rel="noreferrer">Telegram source</a>}</div></div>
-                  <div className="admin-listing-total"><strong>{fmt(home.monthlyRent + home.monthlyFees + home.utilitiesEstimate)}</strong><span>per month est.</span></div>
+                  <div className="admin-listing-total" data-label="Monthly total"><strong>{fmt(home.monthlyRent + home.monthlyFees + home.utilitiesEstimate)}</strong><span>per month est.</span></div>
                   <div><span className={`admin-status-pill ${record.status}`}>{record.status === 'published' ? <CheckCircle2 size={13} /> : record.status === 'paused' ? <Pause size={12} /> : <Clock3 size={13} />}{record.status === 'published' ? 'Published' : record.status === 'paused' ? 'Paused' : 'Draft'}</span></div>
-                  <div className="admin-updated">{dateLabel(record.updatedAt)}</div>
+                  <div className="admin-updated" data-label="Updated">{dateLabel(record.updatedAt)}</div>
                   <div className="admin-row-actions">
                     <button aria-label={`Edit ${home.title || 'listing'}`} onClick={() => startEdit(record)}><Pencil size={15} /><span>Edit</span></button>
                     {record.status === 'published' ? <button aria-label={`Pause ${home.title || 'listing'}`} onClick={() => { void updateStatus(record, 'paused'); }}><Pause size={15} /><span>Pause</span></button> : record.status === 'paused' ? <button aria-label={`Resume ${home.title || 'listing'}`} onClick={() => { void updateStatus(record, 'published'); }}><Play size={15} /><span>Resume</span></button> : null}
@@ -445,16 +457,16 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
               })}
             </div> : <div className="admin-empty-state">
               <div className="admin-empty-art"><span /><span /><span /><MapPin size={20} /></div>
-              <div className="admin-kicker">{filter === 'all' ? 'A GOOD PLACE TO BEGIN' : `NO ${filter.toUpperCase()} PROPERTIES`}</div>
-              <h2>{filter === 'all' ? 'Start with your first property.' : 'No properties in this view yet.'}</h2>
+              <div className="admin-kicker">{filter === 'all' ? 'A good place to begin' : 'Nothing here yet'}</div>
+              <h2>{query ? 'No properties match your search.' : filter === 'all' ? 'Start with your first property.' : 'No properties in this view yet.'}</h2>
               <p>{filter === 'all' ? 'Add the key rental details, save a draft and return whenever you are ready.' : 'Try another status filter, or add a Cairo rental property.'}</p>
-              {filter === 'all' ? <button className="admin-primary-button" onClick={startNew}><Plus size={16} />Add a property</button> : <button className="admin-secondary-button" onClick={() => setFilter('all')}>Show all properties</button>}
+              {filter === 'all' && !query ? <button className="admin-primary-button" onClick={startNew}><Plus size={16} />Add a property</button> : <button className="admin-secondary-button" onClick={() => { setFilter('all'); setQuery(''); }}>Show all properties</button>}
             </div>}
-            <div className="admin-footnote"><ShieldCheck size={15} /><span>Thoughtful details build trust. Confirm every cost and property detail before sharing a listing.</span><span className="admin-footnote-brand">Beyt · Verified Egypt Homes</span></div>
+            <div className="admin-footnote"><ShieldCheck size={15} /><span>Confirm every cost and property detail before sharing a listing.</span></div>
           </section>
         )}
       </div>
-      {deleteTarget && <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDeleteTarget(null); }}><section className="admin-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-delete-title" aria-describedby="admin-delete-description"><span className="admin-delete-icon"><Trash2 size={19} /></span><button className="admin-dialog-close" aria-label="Cancel deletion" onClick={() => setDeleteTarget(null)}><X size={17} /></button><div className="admin-kicker">PERMANENT ACTION</div><h2 id="admin-delete-title">Remove this listing?</h2><p id="admin-delete-description"><strong>{deleteTarget.listing.title || 'Untitled home'}</strong> will be permanently removed from the shared workspace and website. This cannot be undone.</p>{deleteError && <div className="admin-inline-error" role="alert">{deleteError}</div>}<div className="admin-dialog-actions"><button className="admin-secondary-button" onClick={() => setDeleteTarget(null)}>Keep listing</button><button className="admin-danger-button" onClick={() => { void confirmDelete(); }}>Delete permanently <Trash2 size={14} /></button></div></section></div>}
+      {deleteTarget && <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDeleteTarget(null); }}><section className="admin-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-delete-title" aria-describedby="admin-delete-description"><span className="admin-delete-icon"><Trash2 size={19} /></span><button className="admin-dialog-close" aria-label="Cancel deletion" onClick={() => setDeleteTarget(null)}><X size={17} /></button><div className="admin-kicker">Permanent action</div><h2 id="admin-delete-title">Remove this listing?</h2><p id="admin-delete-description"><strong>{deleteTarget.listing.title || 'Untitled home'}</strong> will be permanently removed from the shared workspace and website. This cannot be undone.</p>{deleteError && <div className="admin-inline-error" role="alert">{deleteError}</div>}<div className="admin-dialog-actions"><button className="admin-secondary-button" onClick={() => setDeleteTarget(null)}>Keep listing</button><button className="admin-danger-button" onClick={() => { void confirmDelete(); }}>Delete permanently <Trash2 size={14} /></button></div></section></div>}
     </main>
   );
 }
