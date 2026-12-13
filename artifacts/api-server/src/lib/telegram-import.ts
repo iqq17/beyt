@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db, rentalListingsTable, usersTable } from "@workspace/db";
 import { parseTelegramListingCaption } from "./telegram-caption";
 import { getAuthorizedTelegramUserIds, isAuthorizedTelegramUser } from "./telegram-auth";
-import { ObjectStorageService } from "./objectStorage";
+import { getListingMediaStorage } from "./objectStorage";
 import {
   channelMatches,
   listingGroupKey,
@@ -18,7 +18,7 @@ import {
 
 const CHANNEL_USERNAME = "MHCoApartmentsEgypt";
 const MAX_CLOUD_BOT_DOWNLOAD = 20 * 1024 * 1024;
-const storage = new ObjectStorageService();
+const storage = getListingMediaStorage();
 const importLocks = new Map<string, Promise<void>>();
 
 export type TelegramUpdate = {
@@ -148,8 +148,7 @@ async function downloadAndStore(file: TelegramFile, ownerId: string, defaultType
   const isVideo = contentType.startsWith("video/");
   if (bytes.length > (isVideo ? 50 : 15) * 1024 * 1024) throw new UnsupportedTelegramMediaError();
 
-  const uploadURL = await storage.getObjectEntityUploadURL();
-  const objectPath = storage.normalizeObjectEntityPath(uploadURL);
+  const { uploadURL, objectPath } = await storage.createUpload();
   let uploadResponse: Response;
   try {
     uploadResponse = await fetch(uploadURL, {

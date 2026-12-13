@@ -1,8 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @workspace/verified-egypt-homes run build",
-  "outputDirectory": "artifacts/verified-egypt-homes/dist/public",
-  "framework": null,
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "buildCommand": "sh scripts/vercel-build.sh",
+  "framework": null
 }

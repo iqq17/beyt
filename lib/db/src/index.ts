@@ -10,7 +10,17 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const connectionString = process.env.DATABASE_URL;
+// Hosted Postgres (Supabase) needs TLS. Its pooler certificate is not in
+// Node's default CA list, so encrypt without pinning the CA.
+const useSsl = process.env.DATABASE_SSL === "true" || /\.supabase\.(co|com)\b/.test(connectionString);
+
+export const pool = new Pool({
+  connectionString,
+  ssl: useSsl ? { rejectUnauthorized: false } : undefined,
+  // Serverless functions each hold their own pool, so keep it small there.
+  max: process.env.VERCEL ? 3 : 10,
+});
 export const db = drizzle(pool, { schema });
 
 export * from "./schema";
