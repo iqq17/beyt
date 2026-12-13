@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -20,7 +21,7 @@
   --popover: 42 38% 99%; --popover-foreground: 169 28% 17%; --sidebar: 42 40% 97%; --sidebar-foreground: 169 28% 17%; --sidebar-border: 38 19% 86%;
   --sidebar-primary: 169 32% 24%; --sidebar-primary-foreground: 42 40% 97%; --sidebar-accent: 39 45% 91%; --sidebar-accent-foreground: 169 28% 17%; --sidebar-ring: 169 32% 24%;
   --chart-1: 169 32% 24%; --chart-2: 17 48% 59%; --chart-3: 43 58% 66%; --chart-4: 156 20% 54%; --chart-5: 6 45% 63%;
-  --app-font-sans: 'Inter', system-ui, sans-serif; --app-font-serif: 'Instrument Serif', Georgia, serif; --app-font-mono: ui-monospace, monospace; --radius: .85rem;
+  --app-font-sans: 'DM Sans', sans-serif; --app-font-serif: 'Manrope', sans-serif; --app-font-mono: 'DM Sans', monospace; --radius: .85rem;
   --ink: #17221f; --sand: #f7f4ee; --clay: #a57a44; --line: #e7e1d6;
   --button-outline: rgba(0,0,0,.1); --badge-outline: rgba(0,0,0,.05); --opaque-button-border-intensity: -8; --elevate-1: rgba(0,0,0,.03); --elevate-2: rgba(0,0,0,.08);
 }
