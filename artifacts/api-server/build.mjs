@@ -10,12 +10,27 @@ globalThis.require = createRequire(import.meta.url);
 
 const artifactDir = path.dirname(fileURLToPath(import.meta.url));
 
+// VERCEL_FUNCTION_DIR builds the serverless entry (src/vercel.ts) into a
+// Vercel Build Output function directory instead of the long-running server.
+const vercelFunctionDir = process.env.VERCEL_FUNCTION_DIR;
+
+// On Vercel, Supabase Storage replaces Replit's sidecar storage, so the
+// Replit driver (and @google-cloud/storage) is swapped for a stub.
+const stubReplitStorage = {
+  name: "stub-replit-storage",
+  setup(build) {
+    build.onResolve({ filter: /\/replitObjectStorage$/ }, () => ({
+      path: path.resolve(artifactDir, "src/lib/replitObjectStorage.stub.ts"),
+    }));
+  },
+};
+
 async function buildAll() {
-  const distDir = path.resolve(artifactDir, "dist");
+  const distDir = vercelFunctionDir ? path.resolve(vercelFunctionDir) : path.resolve(artifactDir, "dist");
   await rm(distDir, { recursive: true, force: true });
 
   await esbuild({
-    entryPoints: [path.resolve(artifactDir, "src/index.ts")],
+    entryPoints: [path.resolve(artifactDir, vercelFunctionDir ? "src/vercel.ts" : "src/index.ts")],
     platform: "node",
     bundle: true,
     format: "esm",
@@ -103,6 +118,7 @@ async function buildAll() {
     ],
     sourcemap: "linked",
     plugins: [
+      ...(vercelFunctionDir ? [stubReplitStorage] : []),
       // pino relies on workers to handle logging, instead of externalizing it we use a plugin to handle it
       esbuildPluginPino({ transports: ["pino-pretty"] })
     ],

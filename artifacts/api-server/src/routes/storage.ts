@@ -9,10 +9,10 @@ import { Readable } from "node:stream";
 import { db, rentalListingsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireBroker } from "../middlewares/requireBroker";
-import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
+import { ObjectNotFoundError, getListingMediaStorage } from "../lib/objectStorage";
 
 const router: IRouter = Router();
-const storage = new ObjectStorageService();
+const storage = getListingMediaStorage();
 const allowedTypes = new Set([
   "image/jpeg", "image/png", "image/webp",
   "video/mp4", "video/webm", "video/quicktime",
@@ -35,8 +35,7 @@ router.post("/storage/uploads/request-url", requireBroker, async (req, res) => {
   }
 
   try {
-    const uploadURL = await storage.getObjectEntityUploadURL();
-    const objectPath = storage.normalizeObjectEntityPath(uploadURL);
+    const { uploadURL, objectPath } = await storage.createUpload();
     res.json(RequestUploadUrlResponse.parse({ uploadURL, objectPath, metadata }));
   } catch (error) {
     req.log.error({ err: error }, "Could not create a media upload URL");
@@ -52,16 +51,14 @@ router.post("/storage/uploads/complete", requireBroker, async (req, res) => {
   }
 
   try {
-    const { file, metadata } = await storage.getObjectMetadata(parsed.data.objectPath);
-    const contentType = String(metadata.contentType || "");
-    const size = Number(metadata.size || 0);
+    const { contentType, size } = await storage.getObjectInfo(parsed.data.objectPath);
     const isVideo = contentType.startsWith("video/");
     if (
       !allowedTypes.has(contentType) ||
       size < 1 ||
       size > (isVideo ? maxVideoSize : maxImageSize)
     ) {
-      await file.delete({ ignoreNotFound: true }).catch(() => undefined);
+      await storage.deleteObject(parsed.data.objectPath).catch(() => undefined);
       res.status(400).json({ error: "The uploaded file type or size is not supported." });
       return;
     }
@@ -96,8 +93,7 @@ router.get("/storage/objects/*objectPath", async (req, res) => {
       return;
     }
 
-    const file = await storage.getObjectEntityFile(objectPath);
-    const response = await storage.downloadObject(file, req.headers.range);
+    const response = await storage.serveObject(objectPath, req.headers.range);
     response.headers.forEach((value, key) => res.setHeader(key, value));
     if (publicListingMedia) res.setHeader("Cache-Control", "public, max-age=60");
     res.status(response.status);

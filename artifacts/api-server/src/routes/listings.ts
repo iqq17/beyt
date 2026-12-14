@@ -8,10 +8,10 @@ import { db, rentalListingsTable } from "@workspace/db";
 import { and, eq, ne } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { requireBroker } from "../middlewares/requireBroker";
-import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
+import { ObjectNotFoundError, getListingMediaStorage } from "../lib/objectStorage";
 
 const router: IRouter = Router();
-const storage = new ObjectStorageService();
+const storage = getListingMediaStorage();
 const mediaPathPattern = /^\/objects\/uploads\/[0-9a-f-]{36}$/i;
 
 function getMediaPaths(listing: Record<string, unknown>): string[] {

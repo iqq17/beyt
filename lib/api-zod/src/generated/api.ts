@@ -372,6 +372,17 @@ export const ReceiveTelegramUpdateBody = zod.object({
   "height": zod.number().int().optional(),
   "thumbnail": zod.unknown().optional(),
   "thumb": zod.unknown().optional()
+}).optional(),
+  "document": zod.object({
+  "file_id": zod.string(),
+  "file_unique_id": zod.string().optional(),
+  "file_size": zod.number().int().optional(),
+  "mime_type": zod.string().optional(),
+  "file_name": zod.string().optional(),
+  "width": zod.number().int().optional(),
+  "height": zod.number().int().optional(),
+  "thumbnail": zod.unknown().optional(),
+  "thumb": zod.unknown().optional()
 }).optional()
 }).optional(),
   "channel_post": zod.object({
@@ -418,6 +429,17 @@ export const ReceiveTelegramUpdateBody = zod.object({
   "thumb": zod.unknown().optional()
 })).optional(),
   "video": zod.object({
+  "file_id": zod.string(),
+  "file_unique_id": zod.string().optional(),
+  "file_size": zod.number().int().optional(),
+  "mime_type": zod.string().optional(),
+  "file_name": zod.string().optional(),
+  "width": zod.number().int().optional(),
+  "height": zod.number().int().optional(),
+  "thumbnail": zod.unknown().optional(),
+  "thumb": zod.unknown().optional()
+}).optional(),
+  "document": zod.object({
   "file_id": zod.string(),
   "file_unique_id": zod.string().optional(),
   "file_size": zod.number().int().optional(),

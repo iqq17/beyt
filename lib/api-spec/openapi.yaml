@@ -462,6 +462,8 @@ components:
             $ref: "#/components/schemas/TelegramFile"
         video:
           $ref: "#/components/schemas/TelegramFile"
+        document:
+          $ref: "#/components/schemas/TelegramFile"
     TelegramChat:
       type: object
       required: [id]
