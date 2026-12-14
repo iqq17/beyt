@@ -348,7 +348,6 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
                     {form.images.length > 0 && <div className="admin-photo-grid">{form.images.map((image, index) => <article className={`admin-photo-card${index === 0 ? ' cover' : ''}`} key={`${image.slice(0, 42)}-${index}`}><img src={mediaUrl(image)} alt={`Property photo ${index + 1}`} /><div className="admin-photo-cover">{index === 0 ? 'COVER PHOTO' : `PHOTO ${index + 1}`}</div><div className="admin-photo-actions"><button onClick={() => reorderImage(index, -1)} disabled={index === 0} aria-label={`Move photo ${index + 1} earlier`}><ArrowLeft size={14} /></button><button onClick={() => reorderImage(index, 1)} disabled={index === form.images.length - 1} aria-label={`Move photo ${index + 1} later`}><ArrowRight size={14} /></button><button onClick={() => setField('images', form.images.filter((_, i) => i !== index))} aria-label={`Remove photo ${index + 1}`}><Trash2 size={14} /></button></div></article>)}</div>}
                     {form.videoId && <div className="admin-video-preview"><video src={videoPreviewUrl} poster={mediaUrl(form.videoCover)} controls preload="metadata" aria-label="Listing video preview" /><button className="admin-text-action" onClick={removeVideo}><Trash2 size={14} />Remove video</button></div>}
                     {photoError && <div className="admin-inline-error" role="alert">{photoError}</div>}
-                    <div className="admin-photo-tip"><ShieldCheck size={17} /><span><strong>Use current property media.</strong> Avoid filters and make sure you have permission to share it. Your first photo becomes the cover.</span></div>
                   </div>}
 
                   {step === 1 && <div className="admin-fields admin-details-fields">
@@ -391,7 +390,6 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
                         {form.availableFrom && <div className="admin-preview-availability">Available from {dateLabel(form.availableFrom)}</div>}
                       </div>
                     </article>
-                    <div className="admin-safety-note"><ShieldCheck size={16} /><span>Confirm the price, property details and media with the owner. This preview stays private until you publish.</span></div>
                   </div>}
 
                   <div className="admin-form-footer">
@@ -406,63 +404,78 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
         ) : (
           <section className="admin-overview">
             <div className="admin-overview-head">
-              <div><div className="admin-kicker">Listings workspace</div><h1>Your properties</h1><p>Add, review and publish the homes renters see on Beyt.</p></div>
-              <button className="admin-primary-button admin-create-button" aria-label="Add a property listing" onClick={startNew}><Plus size={17} /><span>Add a property</span></button>
+              <div>
+                <div className="admin-kicker">Beyt workspace</div>
+                <h1>Properties</h1>
+                <p>{listings.length ? `${statusCount('published')} live on the site · ${statusCount('draft')} waiting for review` : 'Add, review and publish the homes renters see.'}</p>
+              </div>
+              <button className="admin-primary-button admin-create-button" aria-label="Add a property listing" onClick={startNew}><Plus size={16} /><span>New property</span></button>
             </div>
-            <section className="admin-telegram-import" aria-label="Import Telegram listings">
-              <span className="admin-telegram-icon"><Send size={18} /></span>
-              <div className="admin-telegram-copy">
-                <h2>{telegramBotUsername ? `Telegram connected as @${telegramBotUsername}` : 'Import listings from Telegram'}</h2>
-                <p>{telegramBotUsername ? 'Send one captioned photo, video or album per listing to the bot. Each one arrives here as a draft.' : 'Connect your bot and every listing post becomes a draft you can review and publish.'}</p>
-                <details className="admin-telegram-help">
-                  <summary>Setup steps<ChevronDown size={14} /></summary>
-                  <p>{telegramBotUsername
-                    ? `Send /start to the bot to get your Telegram ID. Save it as TELEGRAM_ADMIN_USER_ID in Replit Secrets, then send one captioned photo, video or photo album for each listing. To import channel posts automatically, add the bot as an admin of @MHCoApartmentsEgypt.`
-                    : 'Create a bot with @BotFather and save its token as TELEGRAM_BOT_TOKEN in Replit Secrets. Connect it here, send /start to get your Telegram ID, then save that as TELEGRAM_ADMIN_USER_ID. You can send new listing messages directly or forward older posts from @MHCoApartmentsEgypt.'}</p>
-                  <small>Send one captioned photo, video or photo album per listing; separate messages become separate drafts. Listing details still import if a video exceeds Telegram’s 20 MB limit, and its preview image is saved when available. To add the full clip, open the Telegram source and upload it here (up to 50 MB). Drafts stay unpublished until you review and publish them.</small>
-                </details>
+
+            <section className={`admin-telegram-strip${telegramBotUsername ? ' is-connected' : ''}`} aria-label="Telegram import">
+              <div className="admin-telegram-line">
+                <span className="admin-telegram-dot" aria-hidden="true" />
+                <div className="admin-telegram-copy">
+                  <strong>{telegramBotUsername ? <>Telegram <span>@{telegramBotUsername}</span></> : 'Telegram not connected'}</strong>
+                </div>
+                <div className="admin-telegram-actions">
+                  <button type="button" className="admin-text-button is-strong" onClick={() => { void setupTelegram(); }} disabled={telegramBusy}>
+                    {telegramBusy ? 'Connecting…' : telegramBotUsername ? 'Reconnect' : 'Connect bot'}
+                  </button>
+                </div>
               </div>
-              <div className="admin-telegram-actions">
-                <button className="admin-secondary-button" onClick={() => { void setupTelegram(); }} disabled={telegramBusy}>
-                  {telegramBusy ? 'Connecting…' : telegramBotUsername ? 'Reconnect bot' : 'Connect bot'}
-                  <ArrowRight size={14} />
-                </button>
-                {telegramError && <div className="admin-inline-error" role="alert">{telegramError}</div>}
-              </div>
+              {telegramError && <div className="admin-inline-error" role="alert">{telegramError}</div>}
             </section>
+
             {overviewError && <div className="admin-inline-error" role="alert">{overviewError}</div>}
-            <div className="admin-overview-stats" role="tablist" aria-label="Filter listings by status">
-              {([['all', 'All properties', listings.length], ['published', 'Live on site', statusCount('published')], ['draft', 'Drafts', statusCount('draft')], ['paused', 'Paused', statusCount('paused')]] as const).map(([value, label, count]) => (
-                <button key={value} type="button" role="tab" aria-selected={filter === value} className={filter === value ? 'active' : ''} onClick={() => setFilter(value)}>
-                  <span>{label}</span><strong>{count}</strong>
-                </button>
-              ))}
+
+            <div className="admin-listing-toolbar">
+              <div className="admin-filter-tabs" role="tablist" aria-label="Filter listings by status">
+                {([['all', 'All', listings.length], ['published', 'Live', statusCount('published')], ['draft', 'Drafts', statusCount('draft')], ['paused', 'Paused', statusCount('paused')]] as const).map(([value, label, count]) => (
+                  <button key={value} type="button" role="tab" aria-selected={filter === value} className={filter === value ? 'active' : ''} onClick={() => setFilter(value)}>
+                    {label}<span>{count}</span>
+                  </button>
+                ))}
+              </div>
+              <label className="admin-search"><Search size={15} /><span className="sr-only">Search properties</span><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title or area" /></label>
             </div>
-            <div className="admin-listing-toolbar"><div><h2>{filter === 'all' ? 'All properties' : filter === 'published' ? 'Live on site' : filter === 'draft' ? 'Drafts' : 'Paused'}</h2><span>{visibleListings.length} {visibleListings.length === 1 ? 'property' : 'properties'}</span></div><label className="admin-search"><Search size={15} /><span className="sr-only">Search properties</span><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by title or area" /></label></div>
-            {visibleListings.length ? <div className="admin-listing-table">
-               <div className="admin-table-head"><span>PROPERTY</span><span>MONTHLY TOTAL</span><span>STATUS</span><span>UPDATED</span><span className="admin-actions-heading">ACTIONS</span></div>
+            {visibleListings.length ? <div className="admin-card-grid">
               {visibleListings.map((record) => {
                 const home = record.listing;
-                return <article className="admin-listing-row" key={home.id} data-testid={`card-listing-${home.id}`}>
-                  <div className="admin-listing-home">{home.images[0] || home.videoCover ? <img src={mediaUrl(home.images[0] || home.videoCover)} alt="" /> : <div className="admin-thumb-placeholder"><ImagePlus size={17} /></div>}<div><strong>{home.title || 'Untitled property'}</strong><span>{home.area || home.neighborhood || 'Egypt'}{home.sqm ? ` · ${home.sqm} m²` : ''}</span>{home.sourceUrl && <a href={home.sourceUrl} target="_blank" rel="noreferrer">Telegram source</a>}</div></div>
-                  <div className="admin-listing-total" data-label="Monthly total"><strong>{fmt(home.monthlyRent + home.monthlyFees + home.utilitiesEstimate)}</strong><span>per month est.</span></div>
-                  <div><span className={`admin-status-pill ${record.status}`}>{record.status === 'published' ? <CheckCircle2 size={13} /> : record.status === 'paused' ? <Pause size={12} /> : <Clock3 size={13} />}{record.status === 'published' ? 'Published' : record.status === 'paused' ? 'Paused' : 'Draft'}</span></div>
-                  <div className="admin-updated" data-label="Updated">{dateLabel(record.updatedAt)}</div>
-                  <div className="admin-row-actions">
-                    <button aria-label={`Edit ${home.title || 'listing'}`} onClick={() => startEdit(record)}><Pencil size={15} /><span>Edit</span></button>
-                    {record.status === 'published' ? <button aria-label={`Pause ${home.title || 'listing'}`} onClick={() => { void updateStatus(record, 'paused'); }}><Pause size={15} /><span>Pause</span></button> : record.status === 'paused' ? <button aria-label={`Resume ${home.title || 'listing'}`} onClick={() => { void updateStatus(record, 'published'); }}><Play size={15} /><span>Resume</span></button> : null}
-                    <button className="admin-delete-action" aria-label={`Delete ${home.title || 'listing'}`} onClick={() => setDeleteTarget(record)}><Trash2 size={15} /><span>Delete</span></button>
+                const cover = home.images[0] || home.videoCover;
+                const name = home.title || 'Untitled property';
+                return <article className="admin-card" key={home.id} data-testid={`card-listing-${home.id}`}>
+                  <button type="button" className="admin-card-media" onClick={() => startEdit(record)} aria-label={`Edit ${name}`}>
+                    {cover ? <img src={mediaUrl(cover)} alt="" loading="lazy" /> : <span className="admin-card-placeholder"><ImagePlus size={22} /></span>}
+                    <span className={`admin-status-pill ${record.status}`}>{record.status === 'published' ? 'Live' : record.status === 'paused' ? 'Paused' : 'Draft'}</span>
+                    {home.images.length > 1 && <span className="admin-card-count">{home.images.length} photos</span>}
+                  </button>
+                  <div className="admin-card-body">
+                    <div className="admin-card-title">
+                      <strong>{name}</strong>
+                      <span>{home.area || home.neighborhood || 'Egypt'}{home.sqm ? ` · ${home.sqm} m²` : ''}{home.bedrooms ? ` · ${home.bedrooms} bed` : ''}</span>
+                    </div>
+                    <div className="admin-card-meta">
+                      <span className="admin-card-price">{fmt(home.monthlyRent + home.monthlyFees + home.utilitiesEstimate)}<small>/mo</small></span>
+                      <span className="admin-card-date">{dateLabel(record.updatedAt)}</span>
+                    </div>
+                    <div className="admin-card-actions">
+                      <button type="button" onClick={() => startEdit(record)}><Pencil size={14} />Edit</button>
+                      {record.status === 'published' ? <button type="button" onClick={() => { void updateStatus(record, 'paused'); }}><Pause size={14} />Pause</button>
+                        : record.status === 'paused' ? <button type="button" onClick={() => { void updateStatus(record, 'published'); }}><Play size={14} />Resume</button>
+                        : <button type="button" onClick={() => startEdit(record)}><CheckCircle2 size={14} />Review</button>}
+                      {home.sourceUrl && <a href={home.sourceUrl} target="_blank" rel="noreferrer" aria-label="Open Telegram source"><Send size={14} /></a>}
+                      <button type="button" className="admin-card-delete" aria-label={`Delete ${name}`} onClick={() => setDeleteTarget(record)}><Trash2 size={14} /></button>
+                    </div>
                   </div>
                 </article>;
               })}
             </div> : <div className="admin-empty-state">
-              <div className="admin-empty-art"><span /><span /><span /><MapPin size={20} /></div>
-              <div className="admin-kicker">{filter === 'all' ? 'A good place to begin' : 'Nothing here yet'}</div>
-              <h2>{query ? 'No properties match your search.' : filter === 'all' ? 'Start with your first property.' : 'No properties in this view yet.'}</h2>
-              <p>{filter === 'all' ? 'Add the key rental details, save a draft and return whenever you are ready.' : 'Try another status filter, or add a Cairo rental property.'}</p>
-              {filter === 'all' && !query ? <button className="admin-primary-button" onClick={startNew}><Plus size={16} />Add a property</button> : <button className="admin-secondary-button" onClick={() => { setFilter('all'); setQuery(''); }}>Show all properties</button>}
+              <div className="admin-empty-art"><MapPin size={18} /></div>
+              <h2>{query ? 'Nothing matches that search.' : filter === 'all' ? 'No properties yet' : 'Nothing here yet'}</h2>
+              <p>{filter === 'all' ? 'New listings from Telegram appear here as drafts.' : 'Try another filter.'}</p>
+              {filter === 'all' && !query ? <button className="admin-primary-button" onClick={startNew}><Plus size={16} />New property</button> : <button className="admin-secondary-button" onClick={() => { setFilter('all'); setQuery(''); }}>Show all properties</button>}
             </div>}
-            <div className="admin-footnote"><ShieldCheck size={15} /><span>Confirm every cost and property detail before sharing a listing.</span></div>
           </section>
         )}
       </div>
