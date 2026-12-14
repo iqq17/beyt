@@ -135,7 +135,6 @@ const navItems = (location: string) => [
 ];
 
 function Header({ location, savedCount, isTelegramMiniApp, onEnquire }: { location: string; savedCount: number; isTelegramMiniApp: boolean; onEnquire: () => void }) {
-  const adminActive = location === '/admin' || location.startsWith('/admin/');
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -156,7 +155,6 @@ function Header({ location, savedCount, isTelegramMiniApp, onEnquire }: { locati
           ))}
         </nav>
         <div className="b-header-actions">
-          {!isTelegramMiniApp && <Link href="/admin" className="b-login-link" aria-current={adminActive ? 'page' : undefined}>Login</Link>}
           <button type="button" className="b-enquire-button" onClick={onEnquire} aria-label="Start a Telegram enquiry with Muhammad" data-testid="button-telegram-float">
             <Send size={14} aria-hidden="true" /><span>Enquire</span>
           </button>
@@ -192,7 +190,7 @@ function Footer() {
           <div><span className="b-footer-heading">Talk to Beyt</span><a href={brokerChatUrl('Hi Muhammad, I have a question about a home on Beyt.')} target="_blank" rel="noopener noreferrer">Telegram</a><a href={whatsappUrl} target="_blank" rel="noopener noreferrer" data-testid="button-whatsapp-float">WhatsApp</a><Link href="/about">Contact form</Link></div>
         </div>
       </div>
-      <div className="b-footer-bottom"><span>© Beyt</span><span>Listings are reviewed before publishing. Confirm current availability with Beyt.</span></div>
+      <div className="b-footer-bottom"><span>{/* Discreet way into the property workspace: the © mark links to /admin. */}<Link href="/admin" className="b-admin-entry" aria-label="Broker sign-in" data-testid="link-admin">©</Link> Beyt</span><span>Listings are reviewed before publishing. Confirm current availability with Beyt.</span></div>
     </footer>
   );
 }
