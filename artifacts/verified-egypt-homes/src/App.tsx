@@ -96,7 +96,6 @@ const availabilityLabel = (home: Listing) => {
   const prefix = home.sampleOnly ? 'Example availability' : home.localDemo ? 'Entered availability' : 'Available from';
   return `${prefix} · ${formatAvailabilityDate(home.availableFrom)}`;
 };
-const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local timezone';
 const brokerTelegramUsername = 'ibr_qm';
 
 function brokerChatUrl(message: string) {
@@ -682,45 +681,89 @@ function ListingPage({ saved, onSave, onTour, homeListings, loaded }: { saved: s
 /* Viewing request, saved page, enquiry dialog                          */
 /* ------------------------------------------------------------------ */
 
+const viewingWindows = [
+  { id: 'morning', label: 'Morning', range: '10am – 12pm' },
+  { id: 'midday', label: 'Midday', range: '12 – 3pm' },
+  { id: 'afternoon', label: 'Afternoon', range: '3 – 6pm' },
+  { id: 'evening', label: 'Evening', range: '6 – 8pm' },
+] as const;
+
+function upcomingViewingDays(count = 14) {
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  return Array.from({ length: count }, (_, index) => {
+    const day = new Date(today);
+    day.setDate(today.getDate() + index);
+    return {
+      key: day.toISOString().slice(0, 10),
+      weekday: index === 0 ? 'Today' : index === 1 ? 'Tmrw' : day.toLocaleDateString('en-GB', { weekday: 'short' }),
+      date: day.getDate(),
+      month: day.toLocaleDateString('en-GB', { month: 'short' }),
+      full: day.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
+    };
+  });
+}
+
 function ViewingRequestModal({ listingId, onClose, homeListings }: { listingId: string | null; onClose: () => void; homeListings: Listing[] }) {
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
+  const days = useMemo(() => upcomingViewingDays(), []);
+  const [day, setDay] = useState('');
+  const [slot, setSlot] = useState('');
   const home = listingId ? homeListings.find((item) => item.id === listingId) : undefined;
   if (!home) return null;
   const isTestListing = Boolean(home.sampleOnly || home.localDemo);
+  const chosenDay = days.find((item) => item.key === day);
+  const chosenSlot = viewingWindows.find((item) => item.id === slot);
   const openChat = () => {
+    if (!chosenDay || !chosenSlot) return;
     const message = [
-      'Hi Muhammad, I would like to enquire about this rental property.',
+      'Hi Muhammad, I would like to arrange a viewing.',
       `Property: ${home.title}`,
       `Area: ${home.area}, Cairo`,
       ...(isTestListing ? ['Listing status: TEST LISTING — details and availability are for testing.'] : []),
       `Estimated monthly total: ${money(total(home))}`,
-      `Preferred date: ${date}`,
-      `Preferred time: ${time} (${timeZone})`,
+      `Preferred day: ${chosenDay.full}`,
+      `Preferred time: ${chosenSlot.label}, ${chosenSlot.range} (Cairo time)`,
     ].join('\n');
     openBrokerChat(message);
     onClose();
   };
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="b-dialog">
+      <DialogContent className="b-dialog b-viewing">
+        <span className="b-viewing-grip" aria-hidden="true" />
         <DialogHeader className="b-dialog-head">
-          <span className="b-eyebrow"><Send size={12} />Private message to Muhammad · @{brokerTelegramUsername}</span>
           <DialogTitle className="b-dialog-title">Request a viewing</DialogTitle>
-          <DialogDescription className="b-dialog-desc">Choose a preferred time. You’ll review the message in Telegram before sending.{isTestListing ? ' This is a test listing, and the message will be marked accordingly.' : ' Muhammad will confirm availability.'}</DialogDescription>
+          <DialogDescription className="b-dialog-desc">Pick a day and a time that suits you. Muhammad will confirm.</DialogDescription>
         </DialogHeader>
-        <div className="b-dialog-listing">
+        <div className="b-viewing-home">
           <img src={coverImage(home)} alt="" />
-          <span><strong>{home.title}</strong><small>{home.area} · {money(total(home))} / mo est.</small></span>
+          <span><strong>{home.title}</strong><small>{home.area} · {money(total(home))} / mo</small></span>
         </div>
-        <div className="b-dialog-fields">
-          <label><span className="b-select-label">Preferred date</span><input aria-label="Preferred date" type="date" min={new Date().toISOString().slice(0, 10)} className="b-input" value={date} onChange={(event) => setDate(event.target.value)} /></label>
-          <label><span className="b-select-label">Preferred time</span><input aria-label="Preferred time" type="time" className="b-input" value={time} onChange={(event) => setTime(event.target.value)} /></label>
-        </div>
-        <p className="b-fineprint"><MessageCircle size={13} />{isTestListing ? 'This test request is not sent until you review and send it. No viewing is arranged unless Muhammad confirms.' : `Times are in your timezone (${timeZone}). Nothing is sent automatically and no viewing is booked until Muhammad confirms.`}</p>
-        <div className="b-dialog-actions">
-          <button type="button" className="b-btn b-btn-ghost" onClick={onClose}>Cancel</button>
-          <button type="button" disabled={!date || !time} className="b-btn b-btn-primary" onClick={openChat}>Continue in Telegram<ArrowRight size={16} /></button>
+        <fieldset className="b-viewing-group">
+          <legend>Day</legend>
+          <div className="b-viewing-days" role="radiogroup" aria-label="Preferred day">
+            {days.map((item) => (
+              <button key={item.key} type="button" role="radio" aria-checked={day === item.key} aria-label={item.full} className={`b-viewing-day${day === item.key ? ' is-active' : ''}`} onClick={() => setDay(item.key)}>
+                <small>{item.weekday}</small><strong>{item.date}</strong><small>{item.month}</small>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="b-viewing-group">
+          <legend>Time <span>Cairo time</span></legend>
+          <div className="b-viewing-slots" role="radiogroup" aria-label="Preferred time">
+            {viewingWindows.map((item) => (
+              <button key={item.id} type="button" role="radio" aria-checked={slot === item.id} className={`b-viewing-slot${slot === item.id ? ' is-active' : ''}`} onClick={() => setSlot(item.id)}>
+                <strong>{item.label}</strong><small>{item.range}</small>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="b-viewing-footer">
+          <button type="button" disabled={!chosenDay || !chosenSlot} className="b-btn b-btn-primary b-btn-block" onClick={openChat}>
+            <Send size={16} />{chosenDay && chosenSlot ? `Request ${chosenDay.weekday === 'Tmrw' ? 'tomorrow' : chosenDay.weekday === 'Today' ? 'today' : chosenDay.weekday + ' ' + chosenDay.date}, ${chosenSlot.label.toLowerCase()}` : 'Choose a day and time'}
+          </button>
+          <p>{isTestListing ? 'Test listing. ' : ''}Opens Telegram so you can review the message before sending.</p>
         </div>
       </DialogContent>
     </Dialog>
