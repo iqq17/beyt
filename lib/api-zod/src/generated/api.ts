@@ -471,3 +471,22 @@ export const SetupTelegramWebhookResponse = zod.object({
 })
 
 
+/**
+ * @summary Report whether Telegram can deliver updates to this site
+ */
+export const GetTelegramWebhookStatusHeader = zod.object({
+  "Authorization": zod.string().optional()
+})
+
+export const GetTelegramWebhookStatusResponse = zod.object({
+  "configured": zod.boolean(),
+  "username": zod.string().optional(),
+  "expectedUrl": zod.string(),
+  "webhookUrl": zod.string(),
+  "healthy": zod.boolean(),
+  "pendingUpdates": zod.number().int(),
+  "lastError": zod.string().optional(),
+  "lastErrorAt": zod.coerce.date().optional()
+})
+
+

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import {
   ArrowLeft, ArrowRight, BedDouble, Check, CheckCircle2, ChevronRight, CircleHelp,
@@ -280,6 +280,24 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
       setDeleteError(error instanceof Error ? error.message : 'The listing could not be deleted. Try again.');
     }
   };
+  const [telegramStatus, setTelegramStatus] = useState<{ configured: boolean; healthy: boolean; webhookUrl: string; expectedUrl: string; lastError?: string } | null>(null);
+  const loadTelegramStatus = async () => {
+    try {
+      const response = await fetch('/api/admin/telegram/status', { credentials: 'include' });
+      if (!response.ok) return;
+      const status = await response.json() as { configured: boolean; healthy: boolean; webhookUrl: string; expectedUrl: string; lastError?: string; username?: string };
+      setTelegramStatus(status);
+      if (status.configured && status.webhookUrl && status.username) setTelegramBotUsername(status.username);
+    } catch { /* status is informational only */ }
+  };
+  useEffect(() => { void loadTelegramStatus(); }, []);
+  const telegramProblem = telegramStatus?.configured && telegramStatus.webhookUrl
+    ? telegramStatus.webhookUrl !== telegramStatus.expectedUrl
+      ? 'Telegram is sending to an old address. Press Reconnect.'
+      : !telegramStatus.healthy
+        ? `Telegram can’t reach the site${telegramStatus.lastError ? `: ${telegramStatus.lastError}` : ''}.`
+        : ''
+    : '';
   const setupTelegram = async () => {
     if (telegramBusy) return;
     setTelegramBusy(true);
@@ -292,6 +310,7 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
       const result = await response.json().catch(() => ({})) as { username?: string; error?: string };
       if (!response.ok) throw new Error(result.error || 'Telegram could not be connected.');
       setTelegramBotUsername(result.username || 'your bot');
+      await loadTelegramStatus();
     } catch (error) {
       setTelegramError(error instanceof Error ? error.message : 'Telegram could not be connected.');
     } finally {
@@ -412,11 +431,12 @@ export default function AdminPanel({ listings, onSave, onDelete, onLogout }: Pro
               <button className="admin-primary-button admin-create-button" aria-label="Add a property listing" onClick={startNew}><Plus size={16} /><span>New property</span></button>
             </div>
 
-            <section className={`admin-telegram-strip${telegramBotUsername ? ' is-connected' : ''}`} aria-label="Telegram import">
+            <section className={`admin-telegram-strip${telegramBotUsername ? (telegramProblem ? ' is-warning' : ' is-connected') : ''}`} aria-label="Telegram import">
               <div className="admin-telegram-line">
                 <span className="admin-telegram-dot" aria-hidden="true" />
                 <div className="admin-telegram-copy">
                   <strong>{telegramBotUsername ? <>Telegram <span>@{telegramBotUsername}</span></> : 'Telegram not connected'}</strong>
+                  {telegramProblem && <span className="admin-telegram-problem">{telegramProblem}</span>}
                 </div>
                 <div className="admin-telegram-actions">
                   <button type="button" className="admin-text-button is-strong" onClick={() => { void setupTelegram(); }} disabled={telegramBusy}>

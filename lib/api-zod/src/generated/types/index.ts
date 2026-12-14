@@ -25,6 +25,7 @@ export * from './telegramMessageForwardOrigin';
 export * from './telegramMessageFrom';
 export * from './telegramWebhookAck';
 export * from './telegramWebhookSetupResponse';
+export * from './telegramWebhookStatus';
 export * from './telegramWebhookUpdate';
 export * from './uploadCompleteRequest';
 export * from './uploadCompleteResponse';
