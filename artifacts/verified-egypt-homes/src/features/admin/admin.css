@@ -388,3 +388,5 @@
 .admin-card-actions > button:not(.admin-card-delete) + .admin-card-delete { margin-left: auto; }
 .admin-card-actions .admin-card-delete:hover { background: var(--admin-red-soft); color: var(--admin-red); }
 @media (max-width: 760px) { .admin-card-grid { grid-template-columns: 1fr; gap: 28px; } }
+.admin-telegram-strip.is-warning .admin-telegram-dot { background: #c9852f; box-shadow: 0 0 0 4px rgba(201, 133, 47, .16); }
+.admin-telegram-problem { color: #9a6420; font-size: 13.5px; }

@@ -90,6 +90,29 @@ export async function configureTelegramWebhook(webhookUrl: string): Promise<{ us
   return { username: bot.username || "your bot" };
 }
 
+export type TelegramWebhookInfo = {
+  url: string;
+  pendingUpdates: number;
+  lastError?: string;
+  lastErrorAt?: string;
+};
+
+export async function getTelegramWebhookInfo(): Promise<{ username: string; info: TelegramWebhookInfo }> {
+  const bot = await callTelegramApi<{ username?: string }>("getMe");
+  const info = await callTelegramApi<{
+    url?: string; pending_update_count?: number; last_error_message?: string; last_error_date?: number;
+  }>("getWebhookInfo");
+  return {
+    username: bot.username || "your bot",
+    info: {
+      url: info.url || "",
+      pendingUpdates: info.pending_update_count ?? 0,
+      lastError: info.last_error_message || undefined,
+      lastErrorAt: info.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : undefined,
+    },
+  };
+}
+
 async function sendTelegramMessage(chatId: number, text: string): Promise<void> {
   try {
     await callTelegramApi("sendMessage", { chat_id: chatId, text });

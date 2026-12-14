@@ -1,4 +1,5 @@
 import {
+  GetTelegramWebhookStatusResponse,
   ReceiveTelegramUpdateBody,
   ReceiveTelegramUpdateResponse,
   SetupTelegramWebhookResponse,
@@ -8,6 +9,7 @@ import { timingSafeEqual } from "node:crypto";
 import { requireBroker } from "../middlewares/requireBroker";
 import {
   configureTelegramWebhook,
+  getTelegramWebhookInfo,
   getTelegramWebhookSecret,
   handleTelegramUpdate,
   type TelegramUpdate,
@@ -18,6 +20,18 @@ const router: IRouter = Router();
 function secureTokenMatches(provided: string | undefined, expected: string): boolean {
   if (!provided || provided.length !== expected.length) return false;
   return timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+}
+
+/**
+ * The public address Telegram should call. A preview or deployment URL on
+ * Vercel sits behind Deployment Protection, so Telegram would be refused
+ * there: always prefer the site's production address.
+ */
+function getWebhookUrl(req: Request): string {
+  const configured = process.env.PUBLIC_SITE_URL?.trim();
+  const vercelProduction = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const base = configured || (vercelProduction ? `https://${vercelProduction}` : getOrigin(req));
+  return new URL("/api/telegram/webhook", base).href;
 }
 
 function getOrigin(req: Request): string {
@@ -56,7 +70,7 @@ router.post("/telegram/webhook", async (req, res) => {
 
 router.post("/admin/telegram/setup", requireBroker, async (req, res) => {
   try {
-    const webhookUrl = new URL("/api/telegram/webhook", getOrigin(req)).href;
+    const webhookUrl = getWebhookUrl(req);
     const { username } = await configureTelegramWebhook(webhookUrl);
     res.json(SetupTelegramWebhookResponse.parse({ username, webhookUrl }));
   } catch (error) {
@@ -64,6 +78,37 @@ router.post("/admin/telegram/setup", requireBroker, async (req, res) => {
     const status = message.includes("not configured") ? 503 : 502;
     req.log.error({ errorType: error instanceof Error ? error.name : "unknown" }, "Telegram webhook setup failed");
     res.status(status).json({ error: message });
+  }
+});
+
+router.get("/admin/telegram/status", requireBroker, async (req, res) => {
+  const expectedUrl = getWebhookUrl(req);
+  try {
+    const { username, info } = await getTelegramWebhookInfo();
+    // Telegram keeps the last error around after deliveries recover, so only
+    // a recent error, or updates piling up, counts as a live problem.
+    const recentError = Boolean(info.lastErrorAt && Date.now() - Date.parse(info.lastErrorAt) < 15 * 60 * 1000);
+    const healthy = info.url === expectedUrl && !recentError && info.pendingUpdates < 3;
+    res.json(GetTelegramWebhookStatusResponse.parse({
+      configured: true,
+      username,
+      expectedUrl,
+      webhookUrl: info.url,
+      healthy,
+      pendingUpdates: info.pendingUpdates,
+      lastError: info.lastError,
+      lastErrorAt: info.lastErrorAt,
+    }));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("not configured")) {
+      res.json(GetTelegramWebhookStatusResponse.parse({
+        configured: false, expectedUrl, webhookUrl: "", healthy: false, pendingUpdates: 0,
+      }));
+      return;
+    }
+    req.log.error({ errorType: error instanceof Error ? error.name : "unknown" }, "Telegram status check failed");
+    res.status(502).json({ error: "Telegram could not be reached." });
   }
 });
 

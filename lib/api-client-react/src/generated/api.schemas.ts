@@ -136,6 +136,17 @@ export interface TelegramWebhookSetupResponse {
   webhookUrl: string;
 }
 
+export interface TelegramWebhookStatus {
+  configured: boolean;
+  username?: string;
+  expectedUrl: string;
+  webhookUrl: string;
+  healthy: boolean;
+  pendingUpdates: number;
+  lastError?: string;
+  lastErrorAt?: string;
+}
+
 export interface RentalListing {
   id: string;
   title: string;

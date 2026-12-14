@@ -309,6 +309,25 @@ paths:
           description: Authentication required.
         "403":
           description: Broker access required.
+  /admin/telegram/status:
+    get:
+      tags: [Telegram]
+      operationId: getTelegramWebhookStatus
+      summary: Report whether Telegram can deliver updates to this site
+      parameters:
+        - $ref: "#/components/parameters/AuthorizationSessionHeader"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: Current Telegram webhook status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramWebhookStatus"
+        "401":
+          description: Authentication required.
+        "403":
+          description: Broker access required.
 components:
   parameters:
     AuthorizationSessionHeader:
@@ -515,6 +534,27 @@ components:
         webhookUrl:
           type: string
           format: uri
+    TelegramWebhookStatus:
+      type: object
+      required: [configured, expectedUrl, webhookUrl, healthy, pendingUpdates]
+      properties:
+        configured:
+          type: boolean
+        username:
+          type: string
+        expectedUrl:
+          type: string
+        webhookUrl:
+          type: string
+        healthy:
+          type: boolean
+        pendingUpdates:
+          type: integer
+        lastError:
+          type: string
+        lastErrorAt:
+          type: string
+          format: date-time
     RentalListing:
       type: object
       required: [id, title, area, neighborhood, monthlyRent, monthlyFees, utilitiesEstimate, bedrooms, bathrooms, sqm, furnished, shortTerm, internetIncluded, sampleOnly, images, summary, rules]

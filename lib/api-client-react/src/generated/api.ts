@@ -30,6 +30,7 @@ import type {
   SaveRentalListingRequest,
   TelegramWebhookAck,
   TelegramWebhookSetupResponse,
+  TelegramWebhookStatus,
   TelegramWebhookUpdate,
   UploadCompleteRequest,
   UploadCompleteResponse,
@@ -1111,4 +1112,81 @@ export const useSetupTelegramWebhook = <TError = ErrorType<void>,
       > => {
       return useMutation(getSetupTelegramWebhookMutationOptions(options));
     }
+
+export const getGetTelegramWebhookStatusUrl = () => {
+
+
+
+
+  return `/api/admin/telegram/status`
+}
+
+/**
+ * @summary Report whether Telegram can deliver updates to this site
+ */
+export const getTelegramWebhookStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<TelegramWebhookStatus> => {
+
+  return customFetch<TelegramWebhookStatus>(getGetTelegramWebhookStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTelegramWebhookStatusQueryKey = () => {
+    return [
+    `/api/admin/telegram/status`
+    ] as const;
+    }
+
+
+export const getGetTelegramWebhookStatusQueryOptions = <TData = Awaited<ReturnType<typeof getTelegramWebhookStatus>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTelegramWebhookStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTelegramWebhookStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTelegramWebhookStatus>>> = ({ signal }) => getTelegramWebhookStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTelegramWebhookStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTelegramWebhookStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getTelegramWebhookStatus>>>
+export type GetTelegramWebhookStatusQueryError = ErrorType<void>
+
+
+/**
+ * @summary Report whether Telegram can deliver updates to this site
+ */
+
+export function useGetTelegramWebhookStatus<TData = Awaited<ReturnType<typeof getTelegramWebhookStatus>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTelegramWebhookStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTelegramWebhookStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
